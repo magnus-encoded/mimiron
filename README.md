@@ -25,6 +25,16 @@ overrides only for the buttons it needs in the current state; the game gets
 everything else untouched. While a channel is on, that includes Select.
 See `CAPABILITIES.md` for what Mimiron still needs from Tehuti.
 
+## Privacy and fair play
+
+Mimiron keeps no message history and never logs your words. It does not read
+other players' chat, your screen or game memory, and makes no internet
+connections. It reads your launcher and key bindings without changing them.
+
+Mimiron sends game input only while WoW has focus, in response to your voice
+or button presses. It has no automatic gameplay, timed actions or input
+broadcasting, and does not modify the game client.
+
 ## Develop
 
 Locally we only run a REPL and the tests. Needs the Clojure CLI (Arch: `clojure`).

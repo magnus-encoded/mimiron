@@ -96,3 +96,21 @@
     (is (= {:text "Party"} (:params (last (session init wow
                        {:id 1 :method "speech" :params {:text "chat with party"}}
                        launcher wow)))))))
+
+(deftest known-drafts-survive-non-a-wire-paths-without-being-sent
+  (doseq [method ["button" "pad_input"]
+          event [{:name "east" :button "east" :state "pressed"}
+                 {:name "start" :button "start" :state "pressed"}
+                 {:name "south" :button "south" :state "released"}
+                 {:name "east" :button "east" :state "released"}]]
+    (let [out (session init wow
+                       {:id 1 :method "speech" :params {:text "chat with party"}}
+                       {:id 2 :method "speech" :params {:text "first"}}
+                       {:id 3 :method "speech" :params {:text "second"}}
+                       {:id 4 :method method :params event}
+                       {:method "focus" :params {:app_id "firefox" :title "Browser"}}
+                       {:id 5 :method "speech" :params {:text "outside"}}
+                       {:method method :params (assoc event :state "pressed")})
+          actions (mapcat :result (filter #(#{3 4 5} (:id %)) out))]
+      (is (not-any? #{{:type "key" :key "enter"}} actions) (str method event))
+      (is (not-any? #(= "actions" (:method %)) out)))))

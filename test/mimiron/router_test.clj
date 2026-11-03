@@ -113,3 +113,52 @@
   (is (= [{:type "key" :key "m"}] (second (r/speech r/initial {} "Open the map."))))
   (is (= [{:type "key" :key "j" :mods ["ctrl"]}]
          (second (r/speech r/initial {"B" "NONE" "CTRL-J" "OPENALLBAGS"} "open bags")))))
+
+(def ^:private safety-events
+  (concat
+   (for [text ["hello" "more words" "" "!!!" "switch channel" "switch channels"
+               "change channel" "which channel" "stop chat" "stop chatting" "end chat"
+               "chat off" "chat mode off" "pause chat" "pause dictation"
+               "resume chat" "resume dictation" "open spells" "open spell book"
+               "open spellbook" "open bags" "open bag" "open map" "open the map"
+               "chat with banana" "send" "enter"]]
+     [:speech text])
+   (for [channel r/channels prefix ["chat with " "chat to " "chat in " "chat "]]
+     [:speech (str prefix channel)])
+   (for [via [:pad :request]
+         button ["south" "east" "start" "select" "north" "west"
+                 "dpad_up" "dpad_down" "dpad_left" "dpad_right" "unknown"]
+         pressed? [true false]]
+     [:button via button pressed?])
+   [[:focus true] [:focus false]]))
+
+(defn- safety-step [state [kind & args]]
+  (case kind
+    :speech (r/speech state {} (first args))
+    :button (apply r/button state args)
+    :focus [(r/focus state (first args)) []]))
+
+(deftest every-reachable-router-state-requires-a-to-send-a-known-draft
+  ;; Explore to a fixed point, rather than limiting the length of sequences.
+  ;; Covers every reachable combination of channel, paused, switching and draft.
+  (loop [seen #{} pending #{r/initial}]
+    (when (seq pending)
+      (let [transitions (for [state pending event safety-events]
+                          [state event (safety-step state event)])]
+        (doseq [[state event [_ actions]] transitions]
+          (when (:draft state)
+            (is (or (= [:button :pad "south" true] event)
+                    (not-any? #{ {:type "key" :key "enter"}} actions))
+                (str "unexpected send from " state " via " event))))
+        (let [visited (into seen pending)
+              next-states (set (map #(first (nth % 2)) transitions))]
+          (recur visited (reduce disj next-states visited)))))))
+
+(deftest manual-chat-is-untouched-while-chat-mode-is-off
+  ;; The router has no observation of the manually opened box. In its initial
+  ;; state, ordinary dictation and non-A buttons must leave that box alone.
+  (doseq [event (concat [[:speech "hello"] [:speech "more words"]]
+                       (for [via [:pad :request] button ["east" "start"] p [true false]]
+                         [:button via button p])
+                       [[:focus false] [:focus true]])]
+    (is (= [] (second (safety-step r/initial event))) (str event))))

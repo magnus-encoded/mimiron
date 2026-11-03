@@ -47,7 +47,9 @@
                      (assoc world :ready true))
     "focus" (let [game? (in-game? params)]
               (-> world
-                  (assoc :game game?)
+                  (assoc :game game?
+                         :launcher (and (contains? app-ids (:app_id params))
+                                        (= "BattleNet - Wine Desktop" (:title params))))
                   (update :state router/focus game?)))
     ("speech" "button" "pad_input")
     (let [[next-world actions] (if (:game world) (route world method params) [world []])]
@@ -63,7 +65,7 @@
   [world]
   (if (:game world)
     [(router/overrides (:state world)) (router/status (:state world))]
-    [[] nil]))
+    [[] (when (:launcher world) "Start WoW with wow-forever")]))
 
 (def ^:private known-methods
   #{"initialize" "focus" "speech" "button" "pad_input"})

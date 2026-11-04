@@ -24,7 +24,9 @@
 (def ^:private resume-phrases #{"resume chat" "resume dictation"})
 
 (def ^:private voice-actions
-  {"open spells" "TOGGLESPELLBOOK" "open spell book" "TOGGLESPELLBOOK"
+  {"screenshot" "SCREENSHOT" "take a screenshot" "SCREENSHOT"
+   "take screenshot" "SCREENSHOT"
+   "open spells" "TOGGLESPELLBOOK" "open spell book" "TOGGLESPELLBOOK"
    "open spellbook" "TOGGLESPELLBOOK"
    "open bags" "OPENALLBAGS" "open bag" "OPENALLBAGS"
    "open map" "TOGGLEWORLDMAP" "open the map" "TOGGLEWORLDMAP"})
@@ -59,8 +61,10 @@
       (and channel (resume-phrases said)) [(assoc state :paused false) []]
       (chosen-channel said) [(assoc state :channel (chosen-channel said)
                                     :paused false :switching false) []]
-      ;; Keys pressed into an open chat box would only type letters there.
-      (voice-actions said) [state (if-let [k (and (not (:draft state))
+      ;; Screenshot can fire with a draft: PrintScreen types no character.
+      ;; Other voice actions would type letters into the open chat box.
+      (voice-actions said) [state (if-let [k (and (or (not (:draft state))
+                                                        (= "SCREENSHOT" (voice-actions said)))
                                                   (speech-key (bindings/key-for bound (voice-actions said))))]
                                     [k] [])]
       ;; Tracking cannot tell whether the player or game closed the box.

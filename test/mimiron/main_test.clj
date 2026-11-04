@@ -135,3 +135,14 @@
   (is (= [] (vec (main/read-lines (java.io.StringReader. "")))))
   (is (= ["{}"] (vec (main/read-lines (java.io.StringReader. "{}")))))
   (is (map? (main/run [] {}))))
+
+(deftest screenshot-requires-game-focus
+  (doseq [phrase ["screenshot" "take a screenshot" "take screenshot"]]
+    (let [out (session init wow
+                       {:id 1 :method "speech" :params {:text phrase}}
+                       {:method "focus" :params {:app_id "firefox" :title "Browser"}}
+                       {:id 2 :method "speech" :params {:text phrase}})]
+      (is (= [{:type "key" :key "print_screen"}]
+             (:result (first (filter #(= 1 (:id %)) out)))))
+      (is (= [] (:result (first (filter #(= 2 (:id %)) out)))))
+      (is (not-any? #(= "actions" (:method %)) out)))))

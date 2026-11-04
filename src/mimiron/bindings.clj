@@ -4,13 +4,15 @@
             [clojure.string :as str]))
 
 (def default-keys
-  {"OPENCHATSLASH" "/"
+  {"SCREENSHOT" "PRINTSCREEN"
+   "OPENCHATSLASH" "/"
    "TOGGLESPELLBOOK" "P"
    "OPENALLBAGS" "B"
    "TOGGLEWORLDMAP" "M"})
 
 (def ^:private key-names
-  {"SPACE" "space" "ESCAPE" "escape" "ENTER" "enter" "TAB" "tab"
+  {"PRINTSCREEN" "print_screen"
+   "SPACE" "space" "ESCAPE" "escape" "ENTER" "enter" "TAB" "tab"
    "BACKSPACE" "backspace" "HOME" "home" "END" "end" "PAGEUP" "page_up"
    "PAGEDOWN" "page_down" "INSERT" "insert" "DELETE" "delete"
    "UP" "up" "DOWN" "down" "LEFT" "left" "RIGHT" "right"

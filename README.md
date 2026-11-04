@@ -16,7 +16,9 @@ Written in Clojure, shipped as a GraalVM native binary.
 - A sends the drafted line, B cancels it.
 - "Pause chat" pauses dictation and "resume chat" resumes it. Select stays with the game and the push-to-talk chord.
 - "Stop chat" ends the mode.
-- "Open spells", "open bags", "open map" press the keys bound in
+- "Screenshot" (also "take a screenshot" or "take screenshot") takes one screenshot,
+  even with a draft open or no chat channel selected.
+- "Open spells", "open bags", "open map", "screenshot" press the keys bound in
   `WTF/Account/*/bindings-cache.wtf` (read only), else WoW's defaults. The
   WTF folder comes from `~/.local/bin/wow-forever`, or `MIMIRON_WTF`.
 

@@ -1,6 +1,7 @@
 (ns mimiron.router-test
   (:require [clojure.test :refer [deftest is testing]]
-            [mimiron.router :as r]))
+            [mimiron.router :as r]
+            [mimiron.bindings :as b]))
 
 (defn- say [state & texts]
   (reduce (fn [s t] (first (r/speech s {} t))) state texts))
@@ -216,3 +217,10 @@
     (doseq [bound [{"/" "NONE"} {"ENTER" "OPENCHATSLASH"}
                   {"ESCAPE" "OPENCHATSLASH"}]]
       (is (= [stale []] (r/speech stale bound "two"))))))
+
+(deftest screenshot-uses-one-key-and-preserves-state
+  (doseq [phrase ["screenshot" "take a screenshot" "take screenshot"]
+          state [r/initial (say r/initial "chat with party" "a draft")]
+          [cache key] [["bind CTRL-F5 SCREENSHOT" {:type "key" :key "f5" :mods ["ctrl"]}]
+                       ["" {:type "key" :key "print_screen"}]]]
+    (is (= [state [key]] (r/speech state (b/parse cache) phrase)))))

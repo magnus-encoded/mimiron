@@ -125,3 +125,8 @@ bind M TOGGLEWORLDMAP
     (spit cache "bind J OPENALLBAGS
 ")
     (is (= {} (b/load-bindings root)))))
+
+(deftest screenshot-default-respects-rebinding
+  (is (= {:type "key" :key "print_screen"} (b/key-for {} "SCREENSHOT")))
+  (is (nil? (b/key-for {"PRINTSCREEN" "NONE"} "SCREENSHOT")))
+  (is (nil? (b/key-for {"PRINTSCREEN" "OPENALLBAGS"} "SCREENSHOT"))))

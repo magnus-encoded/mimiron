@@ -46,3 +46,13 @@
           (str "export WINEPREFIX=\"$HOME/Games/battlenet\"\n"
                "cd \"$WINEPREFIX/drive_c/World of Warcraft/_forever_\" || exit 1\n")
           "/home/u"))))
+
+(deftest unusable-cache-is-safe
+  (doseq [relative ["Account/A/bindings-cache.wtf"
+                    "Account/A/Realm/Character/bindings-cache.wtf"]
+          content ["" "garbled\u0000\ufffd\nnot a binding"]]
+    (let [root (temp-dir)
+          file (io/file root relative)]
+      (io/make-parents file)
+      (spit file content)
+      (is (= {} (b/load-bindings root))))))

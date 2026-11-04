@@ -76,3 +76,25 @@
     (is (= #{"key" "text"} (set (m "permissions"))))
     (is (= main/app-ids (set (m "app_ids"))))
     (is (= #{"button" "focus" "speech"} (set (m "events"))))))
+
+(deftest hostile-lines-recover
+  (doseq [line ["{broken" "[]" "null"
+                "{\"id\":3,\"method\":\"private-unknown\"}"
+                "{\"id\":4,\"method\":\"speech\"}"
+                (apply str (repeat (inc main/max-line-length) "x"))]]
+    (let [err (java.io.StringWriter.)
+          out (with-out-str
+                (binding [*err* err]
+                  (main/run [line (json/write-value-as-string init)] {})))]
+      (is (str/includes? out "protocol_version"))
+      (is (not (str/includes? (str err) "private-unknown")))
+      (is (every? #(re-matches #"mimiron: error \w+ method (other|speech) length \d+" %)
+                  (str/split-lines (str err)))))))
+
+(deftest bounded-stdin-and-eof
+  (let [huge (apply str (repeat (* 4 main/max-line-length) "x"))
+        lines (main/read-lines (java.io.StringReader. (str huge "\n{}\n")))]
+    (is (= [{:length (count huge)} "{}"] (vec lines))))
+  (is (= [] (vec (main/read-lines (java.io.StringReader. "")))))
+  (is (= ["{}"] (vec (main/read-lines (java.io.StringReader. "{}")))))
+  (is (map? (main/run [] {}))))

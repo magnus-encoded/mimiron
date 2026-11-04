@@ -45,22 +45,20 @@
 
 (defn- speech-key [key]
   ;; No binding may turn speech into a send, even when chat was opened manually.
-  (when-not (= "enter" (:key key)) key))
+  (when-not (#{"enter" "escape"} (:key key)) key))
 
 (defn speech
   "Handles one utterance. Returns [state actions]."
   [{:keys [channel paused] :as state} bound text]
-  (let [said (normalize text)
-        ;; An open draft is cancelled before the mode changes, so a later
-        ;; Enter can never post it.
-        cancel (if (:draft state) [escape] [])]
+  (let [said (normalize text)]
     (cond
       (and channel (switch-phrases said)) [(assoc state :switching true) []]
-      (stop-phrases said) [initial cancel]
+      ;; Mode changes cannot safely close a box: it may now belong to the player.
+      (stop-phrases said) [(assoc initial :draft (:draft state)) []]
       (and channel (pause-phrases said)) [(assoc state :paused true) []]
       (and channel (resume-phrases said)) [(assoc state :paused false) []]
       (chosen-channel said) [(assoc state :channel (chosen-channel said)
-                                    :paused false :switching false :draft false) cancel]
+                                    :paused false :switching false) []]
       ;; Keys pressed into an open chat box would only type letters there.
       (voice-actions said) [state (if-let [k (and (not (:draft state))
                                                   (speech-key (bindings/key-for bound (voice-actions said))))]

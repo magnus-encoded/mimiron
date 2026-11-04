@@ -99,12 +99,15 @@
     (is (= "party" (:channel s)))
     (is (= [{:type "text" :text " again"}] (second (r/speech s {} "again"))))))
 
-(deftest mode-changes-cancel-an-open-draft
-  (let [escape {:type "key" :key "escape"}
-        s (say r/initial "chat with party" "hi")]
-    (is (= [escape] (second (r/speech s {} "stop chat"))))
-    (is (= [escape] (second (r/speech s {} "chat with guild"))))
-    (is (= [{:type "key" :key "slash"} {:type "text" :text "g yo"}]
+(deftest mode-changes-leave-the-open-box-alone
+  (let [s (say r/initial "chat with party" "hi")]
+    (doseq [text ["stop chat" "chat with guild" "pause chat" "resume chat"
+                  "switch channel"]]
+      (let [[next actions] (r/speech s {} text)]
+        (is (= [] actions))
+        (is (:draft next))))
+    ;; A channel change takes effect after the player sends or cancels this line.
+    (is (= [{:type "text" :text " yo"}]
            (second (r/speech (say s "chat with guild") {} "yo"))))
     (is (= [] (second (r/speech s {} "open bags"))))))
 
@@ -176,3 +179,17 @@
             text ["open bags" "open map" "open spells"]]
       (is (not-any? #(= "enter" (:key %))
                     (second (r/speech r/initial {key action} text)))))))
+
+
+(deftest speech-never-escapes-even-through-rebound-keys
+  (doseq [channel [nil "party"]
+          draft [false true]
+          switching [false true]
+          paused [false true]
+          text ["open bags" "open map" "open spells" "hello" "stop chat"
+                "chat with guild"]
+          key ["ESCAPE" "SHIFT-ESCAPE"]
+          action ["OPENALLBAGS" "TOGGLEWORLDMAP" "TOGGLESPELLBOOK" "OPENCHATSLASH"]]
+    (let [state {:channel channel :draft draft :switching switching :paused paused}]
+      (is (not-any? #(= "escape" (:key %))
+                    (second (r/speech state {key action} text)))))))

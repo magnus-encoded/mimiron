@@ -138,7 +138,9 @@
 
 (defn -main [& _]
   (let [bound (try
-                (if-let [root (bindings/default-wtf-root)] (bindings/load-bindings root) {})
+                (if-let [cache (System/getenv "MIMIRON_BINDINGS")]
+                  (bindings/load-bindings nil cache)
+                  (bindings/load-bindings (bindings/default-wtf-root)))
                 (catch Exception e
                   (error! (.getSimpleName (class e)) nil 0)
                   {}))]

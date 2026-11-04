@@ -25,6 +25,32 @@ overrides only for the buttons it needs in the current state; the game gets
 everything else untouched. While a channel is on, that includes Select.
 See `CAPABILITIES.md` for what Mimiron still needs from Tehuti.
 
+## Binding files
+
+By default Mimiron reads the newest account-level
+`_forever_/WTF/Account/<account>/bindings-cache.wtf`. Set `MIMIRON_BINDINGS`
+to the exact binding file to select an account or character explicitly, for
+example `.../_forever_/WTF/Account/<account>/<realm>/<character>/bindings-cache.wtf`.
+This takes precedence over `MIMIRON_WTF` and launcher discovery. Files are
+only read. A selected missing, empty, unreadable or garbled cache gives an
+empty binding map; Mimiron never merges in another character's bindings.
+The usual default keyboard keys remain available unless explicitly rebound.
+
+Binding files identify their owner through their path, but do not identify
+the currently logged-in character or active binding set. Modification times
+can come from another character or session. A character-selection index
+does not map to a character name in these files. Mimiron therefore never
+guesses a character from cache timestamps, even if only one character cache
+exists. The local installation checked on 2026-11-04 contained no binding
+caches at either level, so selecting a logged-in character was impossible.
+Use the explicit file override for character bindings and update it when
+changing characters; bindings are read once at startup.
+
+`SHIFT-`, `CTRL-` and `ALT-` prefixes combine on keyboard bindings.
+`PAD*` bindings are retained when parsing but skipped when choosing a
+keyboard action: the plugin protocol cannot press native gamepad buttons.
+Mimiron uses another keyboard binding for the action when available.
+
 ## Develop
 
 Locally we only run a REPL and the tests. Needs the Clojure CLI (Arch: `clojure`).

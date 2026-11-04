@@ -76,8 +76,8 @@
 
 (defn button
   "Handles one button press or release. `via` is :pad for a virtual-pad override,
-  where the plugin presses Enter itself, or :request for a button request, where
-  the core sends Enter on South. Returns [state actions]."
+  where the plugin presses Enter itself, or :request for a button request.
+  Only a pad press can send and clear a draft. Returns [state actions]."
   [{:keys [channel switching draft] :as state} via name pressed?]
   (cond
     (and switching pressed? (#{"dpad_up" "dpad_down"} name))
@@ -86,7 +86,6 @@
     (and switching pressed? (#{"east" "start"} name)) [(assoc state :switching false) []]
     (and draft pressed? (= name "east")) [(assoc state :draft false) [escape]]
     (and draft pressed? (= name "south") (= via :pad)) [(assoc state :draft false :switching false) [enter]]
-    (and draft (not pressed?) (= name "south") (= via :request)) [(assoc state :draft false :switching false) []]
     :else [state []]))
 
 (defn focus

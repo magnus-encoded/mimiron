@@ -83,9 +83,9 @@
   (let [s (say r/initial "chat with party" "hi")]
     (testing "a pad override presses Enter itself"
       (is (= [{:type "key" :key "enter"}] (second (r/button s :pad "south" true)))))
-    (testing "a button request leaves Enter to the core and ends the draft on release"
+    (testing "a request-side release cannot clear an unsent draft"
       (is (= [] (second (r/button s :request "south" true))))
-      (is (false? (:draft (first (r/button s :request "south" false))))))))
+      (is (true? (:draft (first (r/button s :request "south" false))))))))
 
 (deftest pause-stops-dictation-and-resumes
   (let [s (say r/initial "chat with party" "pause chat")]

@@ -88,7 +88,12 @@ What tehuti's plugin API could enforce for every plugin, so policy does not depe
   so drop the notice path (A1) or reduce it to notices only. Accept each event_id once,
   and only within its budget (`BUTTON_BUDGET` 100 ms, `SPEECH_BUDGET` 2 s).
 - **1:1 cap.** A button event allows at most 1 `key` action. A speech event allows at
-  most 1 `key`, or `enter` plus 1 `text`. Anything more is rejected and counted as invalid.
+  most 1 `key`, or **open-chat key + one text** as a single action group. The
+  group types the player's dictation into chat and never submits it.
+  Every dictation, including an extension, needs the open-chat key because the
+  player or game may have closed a tracked box: bare text could fire gameplay
+  bindings. In an already open box this adds a visible "/" for the player to
+  review before pressing A. Anything more is rejected and counted as invalid.
 - **Rate ceiling.** Input actions per plugin may not exceed the human events delivered
   to it. Add an absolute cap as well, for example 10 per second, and log any breach.
 - **Focus gating.** Deliver a plugin's input actions only while one of its `app_ids` has

@@ -30,7 +30,7 @@
 (deftest speech-never-posts-without-a
   (testing "a second utterance extends the draft instead of pressing Enter"
     (let [s (say r/initial "chat with party" "background talk")]
-      (is (= [{:type "text" :text " more talk"}] (second (r/speech s {} "more talk"))))))
+      (is (= [{:type "key" :key "slash"} {:type "text" :text " more talk"}] (second (r/speech s {} "more talk"))))))
   (testing "only A presses Enter on an open draft"
     (let [enter {:type "key" :key "enter"}
           s (say r/initial "chat with party" "one")]
@@ -97,7 +97,7 @@
     (is (false? (:switching s)))
     (is (true? (:draft s)))
     (is (= "party" (:channel s)))
-    (is (= [{:type "text" :text " again"}] (second (r/speech s {} "again"))))))
+    (is (= [{:type "key" :key "slash"} {:type "text" :text " again"}] (second (r/speech s {} "again"))))))
 
 (deftest mode-changes-leave-the-open-box-alone
   (let [s (say r/initial "chat with party" "hi")]
@@ -107,7 +107,7 @@
         (is (= [] actions))
         (is (:draft next))))
     ;; A channel change takes effect after the player sends or cancels this line.
-    (is (= [{:type "text" :text " yo"}]
+    (is (= [{:type "key" :key "slash"} {:type "text" :text " yo"}]
            (second (r/speech (say s "chat with guild") {} "yo"))))
     (is (= [] (second (r/speech s {} "open bags"))))))
 
@@ -202,3 +202,17 @@
     (is (false? (:switching sent)))
     (is (= [{:type "key" :key "slash"} {:type "text" :text "p two"}]
            (second (r/speech sent {} "two"))))))
+
+(deftest stale-draft-always-opens-chat-before-text
+  ;; A closed box and an open box look identical to the router.
+  (let [stale (say r/initial "chat with party" "one")]
+    (doseq [state [stale (r/focus stale false)]
+            bound [{} {"CTRL-J" "OPENCHATSLASH"}]]
+      (is (= [(if (empty? bound)
+                {:type "key" :key "slash"}
+                {:type "key" :key "j" :mods ["ctrl"]})
+              {:type "text" :text " two"}]
+             (second (r/speech state bound "two")))))
+    (doseq [bound [{"/" "NONE"} {"ENTER" "OPENCHATSLASH"}
+                  {"ESCAPE" "OPENCHATSLASH"}]]
+      (is (= [stale []] (r/speech stale bound "two"))))))

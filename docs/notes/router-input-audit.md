@@ -12,7 +12,8 @@
   applies to the next draft; further utterances append to the existing line.
 - First dictation uses OPENCHATSLASH and a channel command without its slash.
   If the binding is unavailable or unsafe, no text is emitted and no draft is
-  claimed. Subsequent utterances append text without Enter.
+  claimed. Every subsequent utterance also starts with OPENCHATSLASH before
+  appending text, and emits nothing if that binding is unavailable or unsafe.
 
 ## Remaining limitations
 
@@ -23,9 +24,12 @@ with another box. Reading the game to discover this is outside the project rules
 - First dictation into a manually opened box adds the open-chat key and channel
   command to its existing contents. It does not submit them. The player must
   review the resulting line before A.
-- Subsequent dictation may type into a replacement box, or into gameplay if the
-  player closed the box manually. Focus loss retains tracking because WoW may
-  retain its box; focus does not establish ownership.
+- If the player or game closes a tracked box, the next utterance opens chat
+  before typing, keeping its letters out of gameplay. In an already open box,
+  the open-chat key adds a visible "/" before the extension. The player reviews
+  this before A; that cost is preferable to letters firing abilities. A
+  replacement box can still receive the text. Focus retains tracking but does
+  not establish ownership.
 - Non-chat voice commands still press the player's bindings when no draft is
   tracked. Those keys may insert characters or edit a manually opened box.
   Suppressing all such commands would remove the voice gameplay feature; no

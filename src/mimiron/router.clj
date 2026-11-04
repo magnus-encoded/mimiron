@@ -63,15 +63,15 @@
       (voice-actions said) [state (if-let [k (and (not (:draft state))
                                                   (speech-key (bindings/key-for bound (voice-actions said))))]
                                     [k] [])]
-      ;; Speech only ever drafts. A second utterance extends the open draft:
-      ;; another Enter there would post the first one without A.
+      ;; Tracking cannot tell whether the player or game closed the box.
+      ;; Open chat before every text action, including draft extensions.
       (and channel (not paused) (seq said))
-      (if (:draft state)
-        [state [{:type "text" :text (str " " (str/trim text))}]]
-        (if-let [open (speech-key (bindings/key-for bound "OPENCHATSLASH"))]
-          [(assoc state :draft true)
-           [open {:type "text" :text (str (subs (slash channel) 1) " " (str/trim text))}]]
-          [state []]))
+      (if-let [open (speech-key (bindings/key-for bound "OPENCHATSLASH"))]
+        [(assoc state :draft true)
+         [open {:type "text"
+                :text (str (if (:draft state) " " (str (subs (slash channel) 1) " "))
+                           (str/trim text))}]]
+        [state []])
       :else [state []])))
 
 (defn- step [channel delta]

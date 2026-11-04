@@ -43,6 +43,10 @@
   (some #(when (str/starts-with? said %) (channel-words (subs said (count %))))
         chat-prefixes))
 
+(defn- speech-key [key]
+  ;; No binding may turn speech into a send, even when chat was opened manually.
+  (when-not (= "enter" (:key key)) key))
+
 (defn speech
   "Handles one utterance. Returns [state actions]."
   [{:keys [channel paused] :as state} bound text]
@@ -59,15 +63,17 @@
                                     :paused false :switching false :draft false) cancel]
       ;; Keys pressed into an open chat box would only type letters there.
       (voice-actions said) [state (if-let [k (and (not (:draft state))
-                                                  (bindings/key-for bound (voice-actions said)))]
+                                                  (speech-key (bindings/key-for bound (voice-actions said))))]
                                     [k] [])]
       ;; Speech only ever drafts. A second utterance extends the open draft:
       ;; another Enter there would post the first one without A.
       (and channel (not paused) (seq said))
-      [(assoc state :draft true)
-       (if (:draft state)
-         [{:type "text" :text (str " " (str/trim text))}]
-         [enter {:type "text" :text (str (slash channel) " " (str/trim text))}])]
+      (if (:draft state)
+        [state [{:type "text" :text (str " " (str/trim text))}]]
+        (if-let [open (speech-key (bindings/key-for bound "OPENCHATSLASH"))]
+          [(assoc state :draft true)
+           [open {:type "text" :text (str (subs (slash channel) 1) " " (str/trim text))}]]
+          [state []]))
       :else [state []])))
 
 (defn- step [channel delta]

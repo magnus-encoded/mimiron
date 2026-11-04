@@ -22,9 +22,9 @@
 
 (deftest channel-is-sticky-and-opens-chat-first
   (let [s (say r/initial "chat with guild")]
-    (is (= [{:type "key" :key "enter"} {:type "text" :text "/g one"}]
+    (is (= [{:type "key" :key "slash"} {:type "text" :text "g one"}]
            (second (r/speech s {} "one"))))
-    (is (= [{:type "key" :key "enter"} {:type "text" :text "/g two"}]
+    (is (= [{:type "key" :key "slash"} {:type "text" :text "g two"}]
            (second (r/speech (-> s (say "one") (press :pad "south")) {} "two"))))))
 
 (deftest speech-never-posts-without-a
@@ -104,7 +104,7 @@
         s (say r/initial "chat with party" "hi")]
     (is (= [escape] (second (r/speech s {} "stop chat"))))
     (is (= [escape] (second (r/speech s {} "chat with guild"))))
-    (is (= [{:type "key" :key "enter"} {:type "text" :text "/g yo"}]
+    (is (= [{:type "key" :key "slash"} {:type "text" :text "g yo"}]
            (second (r/speech (say s "chat with guild") {} "yo"))))
     (is (= [] (second (r/speech s {} "open bags"))))))
 
@@ -138,7 +138,7 @@
     :button (apply r/button state args)
     :focus [(r/focus state (first args)) []]))
 
-(deftest every-reachable-router-state-requires-a-to-send-a-known-draft
+(deftest every-reachable-router-state-requires-a-to-send
   ;; Explore to a fixed point, rather than limiting the length of sequences.
   ;; Covers every reachable combination of channel, paused, switching and draft.
   (loop [seen #{} pending #{r/initial}]
@@ -146,10 +146,9 @@
       (let [transitions (for [state pending event safety-events]
                           [state event (safety-step state event)])]
         (doseq [[state event [_ actions]] transitions]
-          (when (:draft state)
-            (is (or (= [:button :pad "south" true] event)
+          (is (or (= [:button :pad "south" true] event)
                     (not-any? #{ {:type "key" :key "enter"}} actions))
-                (str "unexpected send from " state " via " event))))
+                (str "unexpected send from " state " via " event)))
         (let [visited (into seen pending)
               next-states (set (map #(first (nth % 2)) transitions))]
           (recur visited (reduce disj next-states visited)))))))
@@ -162,3 +161,18 @@
                          [:button via button p])
                        [[:focus false] [:focus true]])]
     (is (= [] (second (safety-step r/initial event))) (str event))))
+
+
+(deftest draft-opening-respects-bindings-and-never-sends
+  (let [s (say r/initial "chat with party")]
+    (is (= [{:type "key" :key "j" :mods ["ctrl"]}
+            {:type "text" :text "p hello"}]
+           (second (r/speech s {"CTRL-J" "OPENCHATSLASH"} "hello"))))
+    (doseq [bound [{"/" "NONE"} {"ENTER" "OPENCHATSLASH"}
+                   {"SHIFT-ENTER" "OPENCHATSLASH"}]]
+      (is (= [s []] (r/speech s bound "hello"))))
+    (doseq [action ["OPENALLBAGS" "TOGGLEWORLDMAP" "TOGGLESPELLBOOK"]
+            key ["ENTER" "SHIFT-ENTER"]
+            text ["open bags" "open map" "open spells"]]
+      (is (not-any? #(= "enter" (:key %))
+                    (second (r/speech r/initial {key action} text)))))))

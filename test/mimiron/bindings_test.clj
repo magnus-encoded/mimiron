@@ -46,3 +46,10 @@
           (str "export WINEPREFIX=\"$HOME/Games/battlenet\"\n"
                "cd \"$WINEPREFIX/drive_c/World of Warcraft/_forever_\" || exit 1\n")
           "/home/u"))))
+
+
+(deftest open-chat-with-slash-binding
+  (is (= {:type "key" :key "slash"} (b/key-for {} "OPENCHATSLASH")))
+  (is (= {:type "key" :key "j" :mods ["ctrl"]}
+         (b/key-for (b/parse "bind CTRL-J OPENCHATSLASH") "OPENCHATSLASH")))
+  (is (nil? (b/key-for {"/" "NONE"} "OPENCHATSLASH"))))

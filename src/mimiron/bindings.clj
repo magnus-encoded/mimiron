@@ -4,7 +4,8 @@
             [clojure.string :as str]))
 
 (def default-keys
-  {"TOGGLESPELLBOOK" "P"
+  {"OPENCHATSLASH" "/"
+   "TOGGLESPELLBOOK" "P"
    "OPENALLBAGS" "B"
    "TOGGLEWORLDMAP" "M"})
 

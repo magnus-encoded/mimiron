@@ -3,6 +3,7 @@
   (:require [jsonista.core :as json]
             [mimiron.bindings :as bindings]
             [mimiron.jev :as jev]
+            [mimiron.roster :as roster]
             [mimiron.router :as router])
   (:gen-class))
 
@@ -134,7 +135,8 @@
 
 (defn run
   ([lines bound] (run lines bound identity))
-  ([lines bound shape]
+  ([lines bound shape] (run lines bound shape []))
+  ([lines bound shape guild-names]
   (reduce (fn [world line]
             (let [length (if (map? line) (:length line) (count line))]
               (if (> length max-line-length)
@@ -158,7 +160,7 @@
                       (catch Exception e
                         (error! (.getSimpleName (class e)) (:method msg) length)
                         world)))))))
-          {:state router/initial :bound bound :shape shape :ready false :game false}
+          {:state router/initial :bound bound :shape shape :guild-names guild-names :ready false :game false}
           lines)))
 
 (defn -main [& _]
@@ -168,5 +170,8 @@
                   (bindings/load-bindings (bindings/default-wtf-root)))
                 (catch Exception e
                   (error! (.getSimpleName (class e)) nil 0)
-                  {}))]
-    (run (read-lines *in*) bound jev/shape)))
+                  {}))
+        ;; Guild names (opt-in add-on toggle) wait in memory until tehuti accepts
+        ;; plugin hotwords (CAPABILITIES.md); they are never logged or sent today.
+        guild-names (roster/load-roster (bindings/default-wtf-root))]
+    (run (read-lines *in*) bound jev/shape guild-names)))

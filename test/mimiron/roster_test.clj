@@ -29,3 +29,13 @@
 (deftest hotwords-are-the-names-capped
   (is (= ["Arthas" "Jaina"] (roster/hotwords ["Arthas" "Jaina"] 64)))
   (is (= 3 (count (roster/hotwords (map str (range 100)) 3)))))
+
+(deftest a-heard-name-matches-a-known-name
+  (let [names ["Arthas" "Jaína" "Thrall-Silvermoon" "Mal Ganis"]]
+    (doseq [[heard name] [["arthas" "Arthas"] ["jaina" "Jaína"] ["thrall" "Thrall-Silvermoon"]
+                          ["thrall silvermoon" "Thrall-Silvermoon"] ["mal ganis" "Mal Ganis"]
+                          ["malganis" "Mal Ganis"]]]
+      (is (= name (roster/match-name names heard)) heard))
+    (doseq [heard ["art" "arthas jaina" "" "nobody"]]
+      (is (nil? (roster/match-name names heard)) heard))
+    (is (nil? (roster/match-name [] "arthas")))))

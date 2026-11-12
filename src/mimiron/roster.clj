@@ -50,6 +50,23 @@
       (if-let [f (first files)] (parse (slurp f)) []))
     (catch java.io.IOException _ [])))
 
+(defn- spoken
+  "A name as speech-to-text would spell it: lower case, no accents, no spaces or marks."
+  [s]
+  (-> (java.text.Normalizer/normalize (str s) java.text.Normalizer$Form/NFD)
+      (str/replace #"\p{M}" "")
+      str/lower-case
+      (str/replace #"[^a-z0-9]" "")))
+
+(defn match-name
+  "The known name (as WoW spells it) that a heard name means, or nil.
+  Matches whole names, with or without a realm suffix; never partial ones."
+  [names heard]
+  (let [h (spoken heard)]
+    (when (seq h)
+      (some #(when (or (= h (spoken %)) (= h (spoken (first (str/split % #"-" 2))))) %)
+            names))))
+
 (defn hotwords
   "At most `limit` names for tehuti's per-plugin dictation hotwords."
   [names limit]

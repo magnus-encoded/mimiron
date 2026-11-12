@@ -10,8 +10,10 @@ transcript of the owner's voice was used (privacy-audit.md). Harness:
   better once each was matched fairly, and the ones that came close switch on
   ordinary chat lines.
 - Prime dictation with these hotwords, in this order:
-  `chat with, say, party, guild, raid, battleground, yell, general, reply`
-  (19 Whisper tokens).
+  `chat with, say, party, guild, raid, battleground, yell, general, reply,
+  officer, raid warning, trade, LFG, instance` (34 Whisper tokens of 64; the
+  first nine, 19 tokens, are what the tables below measured; the last five
+  came later, see "New channels").
 - Priming is the biggest lever. Matching a misheard channel word by sound is the
   second, and it works today without any tehuti change.
 
@@ -120,12 +122,68 @@ The unit tests pin the risky ones: "that was safe", "chat with you",
   shut, short, check…) and a connector (with, was, would, to, in…), a one- or
   two-word slot is matched by alias, then by sound against the eight channels.
   Pronouns never match. Bare words stay exact.
-- `router/mode-hotwords`: the nine words above.
+- `router/mode-hotwords`: the trigger and every channel, in D-pad order (14 words since
+  the new channels).
 - `main`: `speech.hints {scope: "chat", hotwords}` goes out when initialize
   offers `options.speech_hints` (or the static `live-features` gate), always
   mode words first, then the channel's people, at most 32 entries, and `[]`
   outside WoW. `speech.hints.status` is accepted quietly. Hotword text is never
   logged.
+
+## New channels: officer, raid warning, trade, LFG, instance
+
+Added 2026-11-12. "Chat with <channel>" and the sound match work as above.
+
+| channel | command | said as | WoW Forever has it |
+| --- | --- | --- | --- |
+| officer | `/o` | officer, officer chat | verified: `ChatTypeInfo["OFFICER"]` |
+| raid warning | `/rw` | raid warning | verified: `ChatTypeInfo["RAID_WARNING"]` |
+| trade | `/2` | trade, trade chat | assumed: a numbered channel, 2 in the default join order |
+| LFG | `/4` | LFG, L F G, looking for (a) group | assumed: a numbered channel, 4 in the default join order |
+| instance | `/i` | instance, instance chat | verified: `ChatTypeInfo["INSTANCE_CHAT"]` |
+
+Source: Gethe/wow-ui-source, branch `forever` at 1.60.1 (70888), the same
+build as the installed client: `Blizzard_ChatFrameBase/Shared/ChatTypeInfoConstants.lua`.
+That file has no BATTLEGROUND type, so `/bg` must reach INSTANCE_CHAT too:
+battleground and instance are likely one WoW channel under two names (assumed;
+the slash aliases live in GlobalStrings, which the mirror lacks).
+
+- **D-pad order**: the new channels come after the old ones: say, party,
+  guild, raid, battleground, yell, general, reply, officer, raid warning,
+  trade, LFG, instance. The order is open for the owner.
+- **Channels the player can't use** still switch the mode: officer without the
+  guild rank, raid warning without lead or assist, trade outside a city. The
+  line goes out and WoW answers with its own error. Mimiron does not read the
+  rank or the zone to know better (fair-play.md, principle 4).
+- **Hotwords**: the five words follow the old nine, so the old ones keep their
+  place if a cap cuts the list. LFG is spelt in capitals, as Whisper writes it.
+  The plugin's `speech.hints` now leaves 18 entries for names instead of 23.
+  Officer chat is primed with guild names, like guild.
+- **Sound match**: now only against channels with as many words as were heard.
+  With "trade" (key TRT) added, the heard form of "chat later", "chat with out
+  there", matched trade by sound; requiring the same word count fixes that.
+  Rescoring the transcripts above with the new router: switch phrases unchanged
+  (81% primed, 96% native; one live-primed clip lost), 0 of 930 chat lines
+  switched.
+- `"trader"` is never a channel: "chat with the trader" is a chat line.
+
+Measured on cachyos, 2026-11-12, with the same harness, voices, speeds and noise:
+"chat with <word>" for the five words, every clip (330), with no priming and
+with the 14 hotwords, plus the 30 chat lines (a third, 458 clips) primed with
+the 14 hotwords. About 66 clips per channel and priming, so differences under
+about 12 points are noise.
+
+| priming | caught, all voices | caught, native | wrong channel | chat lines switched |
+| --- | --- | --- | --- | --- |
+| none | 59% | 79% | 0% | - |
+| the 14 hotwords | **83%** | **98%** | 1% | 0 of 458 |
+
+By channel (none / primed): officer 61% / 82%, raid warning 58% / 82%,
+trade 62% / 82%, LFG 48% / 80%, instance 65% / 88%. The two wrong switches
+were primed "chat with trade" clips heard as "chat with LFG" and "chat with
+raid": the hotwords pulled Whisper to another listed word. Frequent misses,
+for later aliases if they show up in game too: "raidwarning" (one word),
+"insta", "left g" and "list g" for LFG, "or fickle" for officer.
 
 ## Live versus planned in tehuti
 
@@ -138,7 +196,7 @@ The unit tests pin the risky ones: "that was safe", "chat with you",
 | `options.speech_hints` in initialize | to ask for with #526 |
 
 Note the two caps: the sidecar cuts at 64 *tokens*, #526 caps at 64
-*entries*. The nine mode words plus 23 names fit the entry cap; whether the
+*entries*. The 14 mode words plus 18 names fit the entry cap; whether the
 names fit the token cap depends on the names, which is why the mode words go
 first.
 

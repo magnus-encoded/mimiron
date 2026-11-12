@@ -49,11 +49,19 @@
 
 (defn- notify! [method params] (send! {:method method :params params}))
 
+(defn- whisper-names
+  "Who \"whisper <name>\" may pick: the group (strip, else saved overflow) and guild."
+  [world]
+  (let [frame (get-in world [:link :frame])]
+    (concat (if (and frame (not (:overflow frame))) (:party frame) (:link-names world))
+            (:guild-names world))))
+
 (defn- route
   "Applies a speech, button or pad input event in game; returns [world actions]."
   [{:keys [state bound shape] :as world} method params]
   (let [[s actions] (case method
-                      "speech" (router/speech state bound (:text params "") shape)
+                      "speech" (router/speech state bound (:text params "") shape
+                                              (whisper-names world))
                       "button" (router/button state :request (:name params)
                                               (= "pressed" (:state params)))
                       "pad_input" (router/button state :pad (:button params)

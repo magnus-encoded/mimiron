@@ -14,15 +14,38 @@ not a code fork. `draw-strip.lua` sets `link = true` before drawing the fixtures
 `addon/Mimiron/Link.lua` draws 64 cells, each 4×4 physical pixels, from the window's
 top-left corner. A cell carries 3 nibbles (R, G, B = nibble × 17), so it tolerates
 colour drift of ±8. That gives 96 bytes:
-`'M' 0x31 flags session revision length payload… checksum`.
+`'M' 0x32 flags session revision situation length payload… checksum`.
 Flags: 1 combat, 2 chat box open, 4 wants a reload, 8 busy, 16 voice chat on, 32 voice via
 Discord, 64 keep push-to-talk for dictation. Payload: `p=Name,Name`, or `k=KEY;p=Name,Name`
 while voice chat is on (`KEY` is WoW's push-to-talk binding; docs/notes/voice-chat-ptt.md).
+Situation (version 0x32, 2026-11-12; 0x31 strips are no longer read): bits 0-1 the group,
+0 solo, 1 party (`IsInGroup`), 2 raid (`IsInRaid`), 3 battleground (`IsInInstance` type
+`pvp`, which wins over its raid group; arenas count as a party); bit 2 the auction house is
+open. The bit is set on `AUCTION_HOUSE_SHOW` and cleared on `AUCTION_HOUSE_CLOSED` or a
+loading screen, or'd with `AuctionHouseFrame:IsShown()` as a fallback. Both events are in
+Blizzard's `AuctionHouseDocumentation.lua` (C_AuctionHouse, github.com/Gethe/wow-ui-source);
+`/mimiron probe` shows WoW Forever has `C_AuctionHouse` and the load-on-demand
+`AuctionHouseFrame` (S4 in playability-gaps.md). Not yet seen firing live in WoW Forever.
+
+## Modes from the situation (Mimiron's state only)
+`router/situation`, applied to each decoded frame in `main.clj` (so only while the core
+offers `screen_probe`). It never sends input.
+- Group joined, left or changed: the default channel becomes say, party, raid or
+  battleground, replacing the player's pick. Only while chat is on; chat off stays off. A
+  picked channel stays until the group next changes. An open draft keeps its box (the
+  change applies after A or B, as for a spoken channel change).
+- The first frame seen is only recorded, so a plugin restart or `/mimiron link on` keeps
+  the player's pick. A missing strip (loading screen) changes nothing.
+- Auction house open: auction mode, powerline "Auction". Dictation types nothing; voice
+  actions, command phrases, A and B work as before. Its vocabulary
+  (`router/auction-vocabulary`) is an empty stub: search or buy need a fair-play review and
+  an owner ruling. Picking a channel leaves the mode; closing the house returns to the
+  channel underneath, which a group change may have moved.
 Decoder: `src/mimiron/link.clj`; cross-checked by `test/fixtures/link-strip.edn`,
 which the real Lua writes (regenerate it with a stub-API harness when the format changes).
 
 ## Overflow: SavedVariables + /reload
-If the names don't fit (89 bytes), the add-on saves them to `MimironDB.linknames`,
+If the names don't fit (88 bytes), the add-on saves them to `MimironDB.linknames`,
 draws `p=+` and sets "wants a reload". Mimiron shows "reload soon to sync" on the
 powerline, then sends Enter, `/reload`, Enter once it is safe (rules in fair-play.md).
 A new session byte means the reload landed, and Mimiron re-reads `Mimiron.lua`

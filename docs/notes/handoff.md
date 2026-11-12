@@ -61,7 +61,8 @@ Written 2026-11-03. Code ownership moves after launch night.
   (watch `/` and layout). If text is lost, split into two submissions.
 - Speech goes to the first matching speech plugin. Without per-plugin
   hotwords, Whisper may mangle channel words. The mishearing map in
-  router.clj covers some of it.
+  router.clj and the sound match after a chat-like trigger cover some of it;
+  priming covers most (docs/notes/mode-switch-speech.md).
 - The native binary has only been smoke tested (initialize). It's untested
   inside the real core. Reflection warnings are on, though.
 - Non-virtual contexts: South presses never reach plugins (the core sends
@@ -72,7 +73,9 @@ Written 2026-11-03. Code ownership moves after launch night.
 ## Next
 
 1. Set the app_id, then run e2e with the virtual context. Fix what breaks.
-2. Per-plugin hotwords for channel names (CAPABILITIES.md "missing").
+2. Per-plugin hotwords for channel names: Mimiron's side is done and gated on
+   `options.speech_hints`; waits on tehuti #526 and seshat
+   (docs/notes/seshat-wow-speech-hotwords.toml).
 3. Plugin notices for feedback ("no key bound").
 4. Discord coexistence after launch; then a controller-picked channel list.
 5. Companion add-on (Lua) for voice rebinding.

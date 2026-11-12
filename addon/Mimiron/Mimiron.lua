@@ -256,7 +256,7 @@ SlashCmdList.MIMIRON = function(message)
         setGuildNames(toggle == "on")
     elseif string.match(message, "^%s*guildnames%s*$") or string.match(message, "^%s*status%s*$") then
         say("guildnames " .. (guildNamesOn() and "on" or "off") .. " (default off). Use /mimiron guildnames on|off")
-        say("link " .. (MimironLink.on() and "on" or "off") .. " (default on). Use /mimiron link on|off")
+        say("link " .. (MimironLink.on() and "on" or "off") .. " (default off). Use /mimiron link on|off")
     elseif string.match(message, "^%s*probe%s*$") then
         runProbe()
     elseif label then

@@ -5,6 +5,7 @@
 --   link-strip-overflow.edn        7 0 0 Aerin,Bjørn,Cassia,Dagny,Eluned,Fenwick,Gorrim,Halvard,Isolde,Jorund,Kestrel,Liora,Mordecai,Nyssa,Orrin,Peregrin,Quillon,Ragna,Sigrun,Thalric
 --   link-strip-overflow-saved.edn  8 0 1 (the same 20 names)
 -- saved 1 means the names were written last session, so no reload is wanted.
+-- The link is off by default, so the harness turns it on as /mimiron link on would.
 local linkFile, session, combat, saved, list = arg[1], tonumber(arg[2]), arg[3] == "1", arg[4] == "1", arg[5] or ""
 local party = {}
 for name in string.gmatch(list, "[^,]+") do party[#party + 1] = name end
@@ -40,11 +41,12 @@ function UnitCastingInfo() return nil end
 function UnitChannelInfo() return nil end
 math.random = function() return session end
 
+MimironDB = { link = true }
 if saved then
     local names = {}
     for i, n in ipairs(party) do names[i] = n end
     table.sort(names)
-    MimironDB = { linknames = names }
+    MimironDB.linknames = names
 end
 dofile(linkFile)
 frames[#frames]:fire("PLAYER_LOGIN")

@@ -26,7 +26,8 @@ local function db()
     return MimironDB
 end
 
-local function linkOn() return db().link ~= false end
+-- Off unless the player turns it on with /mimiron link on (a fresh MimironDB means off).
+local function linkOn() return db().link == true end
 
 local frame = CreateFrame("Frame", "MimironLinkFrame")
 frame:SetFrameStrata("TOOLTIP")

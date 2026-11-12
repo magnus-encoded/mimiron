@@ -10,11 +10,12 @@
 # recommended for game words.
 #
 # Order matters: the sidecar keeps hotwords until the joined string would pass 64
-# tokens, so the trigger and the channels go first. These nine words come to
-# about 20 tokens.
+# tokens, so the trigger and the channels go first. These 14 words come to 34
+# tokens (measured with the faster-whisper small tokenizer; the first nine alone, 19).
 
 [speech]
-hotwords = ["chat with", "say", "party", "guild", "raid", "battleground", "yell", "general", "reply"]
+hotwords = ["chat with", "say", "party", "guild", "raid", "battleground", "yell", "general", "reply",
+            "officer", "raid warning", "trade", "LFG", "instance"]
 
 # Requests to the core that go with this (see the note for the numbers):
 #
@@ -25,5 +26,5 @@ hotwords = ["chat with", "say", "party", "guild", "raid", "battleground", "yell"
 # 2. Advertise the feature in initialize, `options.speech_hints = true`, so
 #    Mimiron turns it on without a release (it already reads that flag).
 # 3. Mimiron sends `speech.hints {scope: "chat", hotwords: [...]}` with the same
-#    nine words first and then up to 23 names (32 entries at most). It ignores
+#    14 words first and then up to 18 names (32 entries at most). It ignores
 #    `speech.hints.status` quietly. Hotword text is never logged on either side.

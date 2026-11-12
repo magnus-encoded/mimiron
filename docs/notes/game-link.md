@@ -34,9 +34,11 @@ Today the only one is `/reload`. New ones go through `/mimiron <verb>` in Mimiro
   to one row of at most 64 points. Audit A12 said to keep "screen" permissions off
   the vocabulary; this narrow form is the owner's exception.
 - Not added to `mimiron.json` yet: a strict core could reject an unknown permission.
-- Dormant until then: `main.clj` sends `screen_probe.watch` and `speech.hints` only for
-  features in `live-features`, which is empty. A strict core logs and drops unknown
-  methods and counts them toward a plugin restart. Add each one when seshat says it's live.
+- Mimiron's side is done and waits on the core: `main.clj` sends `screen_probe.watch`, and
+  reads `screen_probe`, only when initialize offers `options.screen_probe`. `speech.hints`
+  waits in `live-features` (empty). A strict core logs and drops unknown methods and
+  counts them toward a plugin restart. The contract for seshat:
+  `docs/notes/screen-probe-contract.md`.
 
 ## Seshat's answer (2026-11-11, tehuti #626)
 - Yes, as a sensitive manifest permission `screen_probe`, under tehuti ADR 0009 (PR #627):

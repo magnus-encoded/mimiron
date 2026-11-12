@@ -25,6 +25,8 @@
     (is (= ["button" "focus" "speech"] (get-in out [0 :result :events])))
     (is (= {:method "pad_overrides" :params {:overrides []}} (dissoc (out 1) :jsonrpc)))
     (is (= {:method "status" :params {:text nil}} (dissoc (out 2) :jsonrpc)))
+    (is (not-any? #(#{"screen_probe.watch" "speech.hints"} (:method %)) out)
+        "notices the core doesn't accept yet stay unsent")
     (is (some #(= {:text "Party"} (:params %)) out))
     (is (some #(= {:text "/p hi" :type "text"} (get-in % [:result 1])) out))
     (is (= {:method "actions" :params {:actions [{:type "key" :key "enter"}]}}

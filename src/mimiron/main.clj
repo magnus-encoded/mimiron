@@ -1,8 +1,10 @@
 (ns mimiron.main
   "Tehuti plugin speaking protocol v0 over stdin and stdout."
-  (:require [jsonista.core :as json]
+  (:require [clojure.string :as str]
+            [jsonista.core :as json]
             [mimiron.bindings :as bindings]
             [mimiron.jev :as jev]
+            [mimiron.link :as link]
             [mimiron.roster :as roster]
             [mimiron.router :as router])
   (:gen-class))
@@ -59,6 +61,14 @@
     (when (= method "speech") (debug-speech! (:text params "") state s actions))
     [(assoc world :state s) actions]))
 
+;; Core features Mimiron may use. A strict core logs and drops unknown methods, and
+;; counts them toward a plugin restart, so a notice stays unsent until seshat says the
+;; core accepts it (docs/notes/game-link.md). Add "screen_probe" (game link) and
+;; "speech.hints" (dictation hotwords, CAPABILITIES.md) here when they are live.
+(def live-features #{})
+
+(defn- live? [world feature] (contains? (:live-features world) feature))
+
 (defn- handle
   "Applies one core message to `world`; returns the next world. Outside the
   game Mimiron is inert: events change nothing and every reply is empty."
@@ -66,7 +76,19 @@
   (case method
     "initialize" (do (send! {:id id :result {:protocol_version 0 :encoding "json"
                                              :events ["button" "focus" "speech"]}})
+                     ;; Ask tehuti to sample the add-on's strip, once the core supports it.
+                     (when (live? world "screen_probe")
+                       (notify! "screen_probe.watch" link/watch))
                      (assoc world :ready true))
+    "screen_probe"
+    (if (:game world)
+      (let [[l actions events] (link/observe (:link world) (:cells params) (:state world)
+                                             ((:clock world)))
+            world (cond-> (assoc world :link l)
+                    (:new-session events) (merge ((:reload-saved world))))]
+        (when (seq actions) (notify! "actions" {:actions actions}))
+        world)
+      world)
     "focus" (let [game? (in-game? params)]
               (-> world
                   (assoc :game game?
@@ -86,11 +108,32 @@
   "What the core should see: nothing while another app has focus."
   [world]
   (if (:game world)
-    [(router/overrides (:state world)) (router/status (:state world))]
+    [(router/overrides (:state world))
+     (let [parts (remove nil? [(router/status (:state world)) (link/status (:link world))])]
+       (when (seq parts) (str/join " · " parts)))]
     [[] (when (:launcher world) "Start WoW with wow-forever")]))
 
 (def ^:private known-methods
-  #{"initialize" "focus" "speech" "button" "pad_input"})
+  #{"initialize" "focus" "speech" "button" "pad_input" "screen_probe"})
+
+;; Tehuti merges plugin and context hotwords under one cap of 64, so Mimiron
+;; spends at most half and sends only what the current mode can use.
+(def hint-budget 32)
+
+(defn hotwords
+  "Words to prime dictation with, by mode. With no channel, or while switching, the channel
+  names (what the player is about to say). While chatting, the people the channel reaches:
+  the group (strip, else saved overflow) on party, raid, battleground, say, yell and general;
+  guild names on guild. Nothing outside the game, so other apps' dictation stays clean."
+  [world]
+  (let [{:keys [channel switching]} (:state world)
+        frame (get-in world [:link :frame])
+        party (if (and frame (not (:overflow frame))) (:party frame) (:link-names world))]
+    (roster/hotwords (cond (not (:game world)) []
+                           (or (nil? channel) switching) router/channels
+                           (= "guild" channel) (:guild-names world)
+                           :else party)
+                     hint-budget)))
 
 (defn- sync!
   "Sends overrides and status when they changed since the last message."
@@ -102,7 +145,12 @@
       (when (or fresh (not= o o0))
         (notify! "pad_overrides" {:overrides (mapv #(hash-map :button %) o)}))
       (when (or fresh (not= s s0))
-        (notify! "status" {:text s})))))
+        (notify! "status" {:text s}))
+      (let [h (hotwords after)]
+        ;; The notice replaces the plugin's list, so an empty one clears it.
+        (when (and (live? after "speech.hints")
+                   (if fresh (seq h) (not= h (hotwords before))))
+          (notify! "speech.hints" {:hotwords h}))))))
 
 (def max-line-length 65536)
 
@@ -131,12 +179,15 @@
          "focus" (and (string? (:app_id params)) (string? (:title params)))
          "button" (and (string? (:name params)) (#{"pressed" "released"} (:state params)))
          "pad_input" (and (string? (:button params)) (#{"pressed" "released"} (:state params)))
+         "screen_probe" (sequential? (:cells params))
          true)))
 
 (defn run
   ([lines bound] (run lines bound identity))
   ([lines bound shape] (run lines bound shape []))
   ([lines bound shape guild-names]
+   (run lines bound shape guild-names {}))
+  ([lines bound shape guild-names opts]
   (reduce (fn [world line]
             (let [length (if (map? line) (:length line) (count line))]
               (if (> length max-line-length)
@@ -160,7 +211,12 @@
                       (catch Exception e
                         (error! (.getSimpleName (class e)) (:method msg) length)
                         world)))))))
-          {:state router/initial :bound bound :shape shape :guild-names guild-names :ready false :game false}
+          (merge {:state router/initial :bound bound :shape shape :guild-names guild-names
+                  :link link/initial :link-names [] :live-features live-features
+                  :clock #(System/currentTimeMillis)
+                  :reload-saved (constantly {})
+                  :ready false :game false}
+                 opts)
           lines)))
 
 (defn -main [& _]
@@ -172,6 +228,11 @@
                   (error! (.getSimpleName (class e)) nil 0)
                   {}))
         ;; Guild names (opt-in add-on toggle) wait in memory until tehuti accepts
-        ;; plugin hotwords (CAPABILITIES.md); they are never logged or sent today.
-        guild-names (roster/load-roster (bindings/default-wtf-root))]
-    (run (read-lines *in*) bound jev/shape guild-names)))
+        ;; plugin hotwords (live-features); they are never logged or sent today.
+        wtf (bindings/default-wtf-root)
+        saved (roster/load-saved wtf)]
+    (run (read-lines *in*) bound jev/shape (:guild saved)
+         {:link-names (:link saved)
+          ;; Evaluated on each new add-on session: the reload just wrote the file.
+          :reload-saved #(let [s (roster/load-saved wtf)]
+                           {:guild-names (:guild s) :link-names (:link s)})})))

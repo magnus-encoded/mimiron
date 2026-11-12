@@ -124,6 +124,14 @@ local function refresh()
     local names = partyNames()
     local text = "p=" .. table.concat(names, ",")
     local store = db()
+    -- Link off: nothing drawn, nothing saved for the plugin, no reload asked for.
+    if not linkOn() then
+        store.linknames = nil
+        wantsReload = false
+        payload = ""
+        draw()
+        return
+    end
     if #text <= MAX_PAYLOAD then
         store.linknames = nil
         wantsReload = false
@@ -162,7 +170,7 @@ end)
 MimironLink = {
     set = function(on)
         db().link = on and true or false
-        draw()
+        refresh()
     end,
     on = linkOn,
 }

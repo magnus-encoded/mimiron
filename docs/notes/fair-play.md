@@ -65,7 +65,8 @@ input device: one human act gives one keybinding, the same as a keyboard.
    combat/chat/busy flags) that tehuti samples, and party names that overflow it go to
    the add-on's SavedVariables. Owner's ruling: this is state sync between Mimiron and its
    add-on, never gameplay automation, and neither the ToS nor its spirit is broken. Only
-   the add-on's strip is read, no other pixels. `/mimiron link off` hides it.
+   the add-on's strip is read, no other pixels. The strip is off by default (owner,
+   2026-11-12); `/mimiron link on` shows it and `/mimiron link off` hides it again.
    The one unprompted input is `/reload` (Enter, text, Enter), sent only when the add-on
    asks, after a 5 s powerline warning, out of combat, with the chat box closed, with no
    cast or shop window and no draft, at most once per 10 minutes (`src/mimiron/link.clj`).

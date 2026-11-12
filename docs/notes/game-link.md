@@ -3,6 +3,13 @@
 Owner decision 2026-11-11: state sync between Mimiron and its own add-on, never
 gameplay automation. Recorded as the second exception in fair-play.md, rule 4.
 
+## Off by default (owner, 2026-11-12)
+The shipped add-on draws nothing until the player types `/mimiron link on`, which saves
+`MimironDB.link = true`. A fresh SavedVariables means off; `/mimiron link off` turns it
+off again, and `/mimiron status` shows the setting. Off means no strip, no `linknames`
+and no reload request. The owner's own install keeps it on through that saved setting,
+not a code fork. `draw-strip.lua` sets `link = true` before drawing the fixtures.
+
 ## Add-on → Mimiron: the strip
 `addon/Mimiron/Link.lua` draws 64 cells, each 4×4 physical pixels, from the window's
 top-left corner. A cell carries 3 nibbles (R, G, B = nibble × 17), so it tolerates

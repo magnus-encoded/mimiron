@@ -62,10 +62,19 @@
     [(assoc world :state s) actions]))
 
 ;; Core features Mimiron may use. A strict core logs and drops unknown methods, and
-;; counts them toward a plugin restart, so a notice stays unsent until seshat says the
-;; core accepts it (docs/notes/game-link.md). Add "screen_probe" (game link) and
-;; "speech.hints" (dictation hotwords, CAPABILITIES.md) here when they are live.
+;; counts them toward a plugin restart, so a notice stays unsent until the core accepts
+;; it. "screen_probe" turns on when initialize advertises it in `options.screen_probe`
+;; (docs/notes/screen-probe-contract.md). Add "speech.hints" (dictation hotwords,
+;; CAPABILITIES.md) here when seshat says it's live.
 (def live-features #{})
+
+(defn- advertised
+  "Features the core offers in initialize `options`."
+  [params]
+  (let [options (:options params)]
+    (cond-> #{}
+      (and (map? options) (some? (:screen_probe options)) (not (false? (:screen_probe options))))
+      (conj "screen_probe"))))
 
 (defn- live? [world feature] (contains? (:live-features world) feature))
 
@@ -74,14 +83,16 @@
   game Mimiron is inert: events change nothing and every reply is empty."
   [world {:keys [id method params]}]
   (case method
-    "initialize" (do (send! {:id id :result {:protocol_version 0 :encoding "json"
-                                             :events ["button" "focus" "speech"]}})
-                     ;; Ask tehuti to sample the add-on's strip, once the core supports it.
-                     (when (live? world "screen_probe")
-                       (notify! "screen_probe.watch" link/watch))
-                     (assoc world :ready true))
+    "initialize" (let [world (update world :live-features into (advertised params))]
+                   (send! {:id id :result {:protocol_version 0 :encoding "json"
+                                           :events ["button" "focus" "speech"]}})
+                   ;; Ask tehuti to sample the add-on's strip, once the core supports it.
+                   (when (live? world "screen_probe")
+                     (notify! "screen_probe.watch" link/watch))
+                   (assoc world :ready true))
     "screen_probe"
-    (if (:game world)
+    ;; Only after asking for it, and only in game: a strip seen elsewhere is ignored.
+    (if (and (:game world) (live? world "screen_probe"))
       (let [[l actions events] (link/observe (:link world) (:cells params) (:state world)
                                              ((:clock world)))
             world (cond-> (assoc world :link l)

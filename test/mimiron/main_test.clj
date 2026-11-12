@@ -148,3 +148,15 @@
              (:result (first (filter #(= 1 (:id %)) out)))))
       (is (= [] (:result (first (filter #(= 2 (:id %)) out)))))
       (is (not-any? #(= "actions" (:method %)) out)))))
+
+(deftest whisper-reaches-guild-and-party-names
+  (doseq [[guild opts] [[["Arthas"] {}] [[] {:link-names ["Arthas"]}]]]
+    (let [lines (map #(json/write-value-as-string (assoc % :jsonrpc "2.0"))
+                     [init wow {:id 1 :method "speech" :params {:text "whisper arthas"}}
+                      {:id 2 :method "speech" :params {:text "hi"}}])
+          out (->> (with-out-str (binding [*err* (java.io.StringWriter.)]
+                                   (main/run lines {} identity guild opts)))
+                   str/split-lines
+                   (mapv #(json/read-value % (json/object-mapper {:decode-key-fn true}))))]
+      (is (some #(= {:text "/w Arthas hi" :type "text"} (get-in % [:result 1])) out)
+          (pr-str opts)))))

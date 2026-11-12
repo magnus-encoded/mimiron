@@ -40,6 +40,20 @@
    "open bags" "OPENALLBAGS" "open bag" "OPENALLBAGS"
    "open map" "TOGGLEWORLDMAP" "open the map" "TOGGLEWORLDMAP"})
 
+;; Whole commands a phrase drafts for A, one each. A fixed list: no emotes or
+;; /invite (issue #2), nothing free-form. "mimiron" before a phrase is optional.
+(def ^:private commands
+  {"roll" "/roll" "roll the dice" "/roll" "roll dice" "/roll"
+   "reload ui" "/reload" "reload the ui" "/reload" "reload interface" "/reload"
+   "guild names on" "/mimiron guildnames on" "guildnames on" "/mimiron guildnames on"
+   "guild names off" "/mimiron guildnames off" "guildnames off" "/mimiron guildnames off"
+   "link on" "/mimiron link on" "game link on" "/mimiron link on"
+   "link off" "/mimiron link off" "game link off" "/mimiron link off"
+   "mimiron status" "/mimiron status" "mimiron probe" "/mimiron probe"})
+
+(defn- command-for [said]
+  (or (commands said) (commands (str/replace said #"^mimiron " ""))))
+
 (def initial {:channel nil :paused false :switching false :draft false})
 
 (def ^:private enter {:type "key" :key "enter"})
@@ -109,6 +123,11 @@
                                                         (= "SCREENSHOT" (voice-actions said)))
                                                   (speech-key (bindings/key-for bound (voice-actions said))))]
                                     [k] [])]
+      ;; A command opens its own box and waits for A; it never joins an open draft.
+      (command-for said) (if (:draft state)
+                           [state []]
+                           [(assoc state :draft true)
+                            [enter {:type "text" :text (command-for said)}]])
       ;; Enter opens the box on every keyboard layout; "/" is layout-dependent.
       ;; With a draft the box is already open, so extending it sends no key:
       ;; Enter would send the draft.

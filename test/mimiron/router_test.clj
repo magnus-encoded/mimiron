@@ -160,7 +160,7 @@
                "chat off" "chat mode off" "pause chat" "pause dictation"
                "resume chat" "resume dictation" "open spells" "open spell book"
                "open spellbook" "open bags" "open bag" "open map" "open the map"
-               "chat with banana" "send" "enter" "reply" "whisper arthas" "whisper nobody"]]
+               "chat with banana" "send" "enter" "reply" "whisper arthas" "whisper nobody" "roll" "guild names on" "mimiron probe"]]
      [:speech text])
    (for [channel r/channels prefix ["chat with " "chat to " "chat in " "chat "]]
      [:speech (str prefix channel)])
@@ -295,3 +295,22 @@
       (is (= "Reply" (r/status s)))
       (is (= [{:type "key" :key "enter"} {:type "text" :text "/r on my way"}]
              (second (r/speech s {} "on my way")))))))
+
+(deftest a-command-phrase-drafts-one-whole-command-for-a
+  (doseq [[said command] [["roll" "/roll"] ["Roll the dice." "/roll"]
+                          ["reload UI" "/reload"]
+                          ["guild names on" "/mimiron guildnames on"]
+                          ["Mimiron guild names off" "/mimiron guildnames off"]
+                          ["game link off" "/mimiron link off"] ["link on" "/mimiron link on"]
+                          ["Mimiron status" "/mimiron status"] ["mimiron probe" "/mimiron probe"]]
+          state [r/initial (say r/initial "chat with guild") (say r/initial "chat with party" "pause chat")]]
+    (let [[s actions] (r/speech state {} said)]
+      (is (= [{:type "key" :key "enter"} {:type "text" :text command}] actions) said)
+      (is (:draft s))
+      (is (= (:channel state) (:channel s)) "the channel stays")
+      (is (= [{:type "key" :key "enter"}] (second (r/button s :pad "south" true))) "A sends it")))
+  (testing "nothing joins an open draft"
+    (is (= [] (second (r/speech (say r/initial "chat with guild" "hi") {} "roll")))))
+  (testing "no emotes, invites or free-form commands"
+    (doseq [said ["dance" "invite arthas" "slash console gamepad" "wave"]]
+      (is (= [] (second (r/speech r/initial {} said))) said))))

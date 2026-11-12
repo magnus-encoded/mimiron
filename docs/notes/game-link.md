@@ -15,7 +15,9 @@ not a code fork. `draw-strip.lua` sets `link = true` before drawing the fixtures
 top-left corner. A cell carries 3 nibbles (R, G, B = nibble × 17), so it tolerates
 colour drift of ±8. That gives 96 bytes:
 `'M' 0x31 flags session revision length payload… checksum`.
-Flags: 1 combat, 2 chat box open, 4 wants a reload, 8 busy. Payload: `p=Name,Name`.
+Flags: 1 combat, 2 chat box open, 4 wants a reload, 8 busy, 16 voice chat on, 32 voice via
+Discord, 64 keep push-to-talk for dictation. Payload: `p=Name,Name`, or `k=KEY;p=Name,Name`
+while voice chat is on (`KEY` is WoW's push-to-talk binding; docs/notes/voice-chat-ptt.md).
 Decoder: `src/mimiron/link.clj`; cross-checked by `test/fixtures/link-strip.edn`,
 which the real Lua writes (regenerate it with a stub-API harness when the format changes).
 

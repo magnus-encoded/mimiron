@@ -18,6 +18,7 @@ Read-only audit, 2026-11-03. Mimiron e67bf6e, tehuti `feat/vpad`.
 | Mimiron stderr, `main.clj:24-25,86,93` | "bindings from <path>"; `bad line:` + exception message | Inherited by tehuti (`plugins.rs:871`), so same log as above | As compositor log |
 | Mimiron reads, `bindings.clj:54-78` | `~/.local/bin/wow-forever` (launcher), `WTF/Account/*/bindings-cache.wtf` | Parsed once at start; never written | Mimiron |
 | Game link, `src/mimiron/link.clj` | Add-on strip sampled by tehuti: party/raid names, combat/chat/busy flags; overflow names from `Mimiron.lua` `linknames` | Latest frame in memory; names sent to tehuti as `speech.hints` hotwords | Mimiron, tehuti's speech priming |
+| Game link voice state, `link.clj`, `main.clj` | Voice chat on, via Discord, keep-dictation bits and the player's PTT key name. Never audio, channel or member names, or speaking state | Latest frame in memory; the key goes to tehuti in `push_to_talk.route` | Mimiron, tehuti |
 | Network | None in Mimiron (deps: jsonista only). Whisper runs locally in the sidecar | n/a | n/a |
 
 Mimiron never reads incoming chat: no chat logs, no `WoWChatLog.txt`, no

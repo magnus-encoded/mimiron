@@ -58,7 +58,7 @@ What then happens inside WoW is the add-on acting on its UI, which is beyond the
 | `quantity <n>` (20, twenty five, a hundred, 1,000) | 1..99999999 | Draft `/mimiron ah quantity <n>` | U: Enter + text. A: Enter. Then the add-on: `InputBox:SetNumber` | **NEEDS OWNER RULING** (add-on acts) |
 | `max quantity` | none | Draft `/mimiron ah max` | U: Enter + text. A: Enter. Then the add-on clicks `MaxButton` | **NEEDS OWNER RULING** (add-on acts) |
 | `set price <amount>` (12 gold 50 silver; a bare number is gold) | copper > 0 | Draft `/mimiron ah price <copper>` | U: Enter + text. A: Enter. Then the add-on sets `PriceInput` | **NEEDS OWNER RULING** (add-on acts) |
-| `duration <12/24/48> [hours]`, `duration short/medium/long` | 12, 24 or 48 | Draft `/mimiron ah duration <h>` | U: Enter + text. A: Enter. Then the add-on sets the dropdown | **NEEDS OWNER RULING** (add-on acts) |
+| `listing time <12/24/48> [hours]`, `listing time short/medium/long` | 12, 24 or 48 | Draft `/mimiron ah duration <h>` | U: Enter + text. A: Enter. Then the add-on sets the dropdown | **NEEDS OWNER RULING** (add-on acts) |
 | `buy now`, `purchase` | none | Draft `/mimiron ah buy` | U: Enter + text. A: Enter. Then the add-on clicks `BuyButton` | **NEEDS OWNER RULING**; recommend decline |
 | `place bid` | none | Draft `/mimiron ah bid` | U: Enter + text. A: Enter. Then the add-on clicks Bid (`PlaceBid`, restricted) | **NEEDS OWNER RULING**; recommend decline |
 | `post auction`, `post item` | none | Draft `/mimiron ah post` | U: Enter + text. A: Enter. Then the add-on clicks `PostButton` (`PostItem`/`PostCommodity`, restricted) | **NEEDS OWNER RULING**; recommend decline |
@@ -107,7 +107,7 @@ Rejected because they sit one edit from a channel: `bid` (PT, like raid RT and p
 `post auction`, `set price`, `buy now`, `sort by`.
 
 Kept, with the nearest channel's distance: `search` SRC (2), `look up` LKP (2+), `pick` PK (2),
-`select` SLKT (2), `quantity` KWNT (2), `duration` TRTN (2), `purchase` PRCS (2), `sort by`
+`select` SLKT (2), `quantity` KWNT (2), `listing time` LSTNKTM (2), `purchase` PRCS (2), `sort by`
 SRTP (2), `buy now` PNW (2), `set price` STPRS (3), `place bid` PLSPT (3), `post auction` (4),
 `max quantity` (4), `auction help` (3), `leave auction` (3).
 

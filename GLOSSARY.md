@@ -23,3 +23,11 @@ _Avoid_: message buffer
 **Binding**:
 A pad button mapped to a WoW action. You can assign one by voice, but only pressing the button triggers the action.
 _Avoid_: voice cast, macro
+
+**Guild names**:
+Guild member names the add-on saves only after the player turns on `/mimiron guildnames`, so dictation can recognise them. Off by default.
+_Avoid_: roster scraping
+
+**Game link**:
+The state the add-on shares with Mimiron: a strip of colour cells in the corner that tehuti reads (party names, combat and chat flags). Data too big for the strip goes to the add-on's saved file, and Mimiron types `/reload` when it's safe so the game writes it. State sync only, never gameplay.
+_Avoid_: pixel bot, screen reading

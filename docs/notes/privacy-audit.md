@@ -17,10 +17,14 @@ Read-only audit, 2026-11-03. Mimiron e67bf6e, tehuti `feat/vpad`.
 | Mimiron `status` | Channel name only (`router.clj:84-88`), blank outside WoW (`main.clj:61-66`) | Until next change | On-screen powerline |
 | Mimiron stderr, `main.clj:24-25,86,93` | "bindings from <path>"; `bad line:` + exception message | Inherited by tehuti (`plugins.rs:871`), so same log as above | As compositor log |
 | Mimiron reads, `bindings.clj:54-78` | `~/.local/bin/wow-forever` (launcher), `WTF/Account/*/bindings-cache.wtf` | Parsed once at start; never written | Mimiron |
+| Game link, `src/mimiron/link.clj` | Add-on strip sampled by tehuti: party/raid names, combat/chat/busy flags; overflow names from `Mimiron.lua` `linknames` | Latest frame in memory; names sent to tehuti as `speech.hints` hotwords | Mimiron, tehuti's speech priming |
 | Network | None in Mimiron (deps: jsonista only). Whisper runs locally in the sidecar | n/a | n/a |
 
 Mimiron never reads incoming chat: no chat logs, no `WoWChatLog.txt`, no
-SavedVariables, no screen capture, no add-on. Cancelling (East) sends Escape
+SavedVariables (sole exception: guild names from `Mimiron.lua`, opt-in via
+`/mimiron guildnames on`, `src/mimiron/roster.clj`, in memory only), no screen capture
+beyond the game link strip its own add-on draws (`docs/notes/game-link.md`; dormant until
+tehuti ships `screen_probe`). Cancelling (East) sends Escape
 and clears the boolean; there is no text to clear. Sending clears it too.
 
 ## 2. Findings, worst first
@@ -61,7 +65,8 @@ and clears the boolean; there is no text to clear. Sending clears it too.
   No files, no history, no logs of what you said.
 - It never goes online. Speech is turned into text on your own computer.
 - The only game files it reads are your key bindings, and it never changes
-  them.
+  them. Exception, off by default: with `/mimiron guildnames on`, your guild
+  members' names from Mimiron's own add-on file; local, never logged, no chat.
 
 ## 4. Fixes needed for the promise to be true
 

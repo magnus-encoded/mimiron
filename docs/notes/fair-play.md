@@ -56,6 +56,19 @@ input device: one human act gives one keybinding, the same as a keyboard.
    a held button.
 4. **No reading the game.** No memory, network, screen pixels, OCR, combat log, chat log
    or add-on SavedVariables. Focus (app_id and title) comes from the compositor only.
+   **Sole exception (decided by the owner, 2026-11-09):** guild member names, from
+   Mimiron's own add-on SavedVariables, only while the player has turned
+   `/mimiron guildnames on` (default off). Local, in memory, never logged, no message
+   content, refreshed only on /reload or logout. Nothing else is read from SavedVariables.
+   **Second exception (owner, 2026-11-11): the game link** (`docs/notes/game-link.md`).
+   Mimiron and its own add-on sync state: the add-on draws a pixel strip (party names,
+   combat/chat/busy flags) that tehuti samples, and party names that overflow it go to
+   the add-on's SavedVariables. Owner's ruling: this is state sync between Mimiron and its
+   add-on, never gameplay automation, and neither the ToS nor its spirit is broken. Only
+   the add-on's strip is read, no other pixels. `/mimiron link off` hides it.
+   The one unprompted input is `/reload` (Enter, text, Enter), sent only when the add-on
+   asks, after a 5 s powerline warning, out of combat, with the chat box closed, with no
+   cast or shop window and no draft, at most once per 10 minutes (`src/mimiron/link.clj`).
 5. **Only the user's bindings.** We press keys the user bound in WoW. We never write
    WoW files, change bindings or inject macros. We never touch the client or its files.
 6. **One account, one window.** No broadcasting to other clients and no multibox help.

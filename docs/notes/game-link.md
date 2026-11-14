@@ -38,9 +38,9 @@ offers `screen_probe`). It never sends input.
 - The first frame seen is only recorded, so a plugin restart or `/mimiron link on` keeps
   the player's pick. A missing strip (loading screen) changes nothing.
 - Auction house open: auction mode, powerline "Auction". Dictation types nothing; voice
-  actions, command phrases, A and B work as before. Its vocabulary
-  (`router/auction-vocabulary`) is an empty stub: search or buy need a fair-play review and
-  an owner ruling. Picking a channel leaves the mode; closing the house returns to the
+  actions, command phrases, A and B work as before. Its phrases (`src/mimiron/auction.clj`,
+  `docs/notes/auction-voice.md`) draft one `/mimiron ah` line that fills one field
+  (fair-play exception 3); voice never buys, bids or posts. Picking a channel leaves the mode; closing the house returns to the
   channel underneath, which a group change never moves.
 Decoder: `src/mimiron/link.clj`; cross-checked by `test/fixtures/link-strip.edn`,
 which the real Lua writes (regenerate it with a stub-API harness when the format changes).

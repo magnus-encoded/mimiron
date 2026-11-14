@@ -91,7 +91,7 @@ Update #2 when convenient.
 | 9 | Vendors, repair, buyback | WoW; quantity entry Gap-K? | `MerchantFrame_SetupGamepad` [V]. Buying N of a stack uses a typed count [A]. |
 | 10 | Bags, bank, split stacks | WoW (bags); bank [A]; split **Gap-K?** | Bag bar, backpack, keyring, item pickup cursor [V, S4]; LB+RB+B opens backpack [V, S1]; voice "open bags" [V]. Stack split takes a typed number [A]. "interface updates are ongoing" for bags [V, S1]. |
 | 11 | Mail | Nav WoW [A]; **Gap-K** for recipient, subject, body, money | `SendMailScrollFrameGamepadFocusAreaMixin` [V]; fields are text [A, standard UI]. Mail by voice "not yet specified" [V, #2]. |
-| 12 | Auction house | Nav partly WoW; **Gap-K** for search and prices | `AuctionHouseFrame` focus fields while open, tabs without [V, S4]. Search box and price fields are text [A]. |
+| 12 | Auction house | Nav partly WoW; search, sort, pick, quantity, price and listing time by voice (built, exception 3, #6) | `AuctionHouseFrame` focus fields while open, tabs without [V, S4]. Search box and price fields are text [A]. |
 | 13 | Trade | [A] nav; **Gap-K** for gold | No trade gamepad symbol [V, S4]. Money input is text [A]. |
 | 14 | Group finder, party, raid, invites | WoW for role poll, guild invite, raid frames, unit popup; **Gap-K** for invite-by-name and listing text | Symbols [V, S4]. `/invite Name` needs typing; social voice commands wait on Blizzard's answer [V, #2]. Accepting invites assumed via popup nav [A]. |
 | 15 | Popups, confirmations | WoW | `DIALOG_CONFIRMATION_PROMPT_GAMEPAD`, `DELETE_GOOD_ITEM_GAMEPAD`, `COLDSWAP_TEXT_CONFIRM_GAMEPAD` [V, S4] suggest pad variants of type-to-confirm dialogs [A]. |

@@ -282,7 +282,10 @@ SlashCmdList.MIMIRON = function(message)
     local toggle = string.match(message, "^%s*guildnames%s+(%a+)%s*$")
     local link = string.match(message, "^%s*link%s+(%a+)%s*$")
     local ptt = string.match(message, "^%s*ptt%s+(%a+)%s*$")
-    if ptt == "voice" or ptt == "dictation" then
+    local ah = string.match(message, "^%s*ah%s+(.*)$") or string.match(message, "^%s*ah%s*$") and ""
+    if ah then
+        MimironAuction.run(ah)
+    elseif ptt == "voice" or ptt == "dictation" then
         MimironLink.setPtt(ptt)
         say("ptt " .. ptt .. ". While voice chat is on, the push-to-talk button " .. (ptt == "voice" and "talks in voice chat." or "keeps dictating chat."))
     elseif link == "on" or link == "off" then
@@ -299,6 +302,6 @@ SlashCmdList.MIMIRON = function(message)
     elseif label then
         runFocus(label)
     else
-        DEFAULT_CHAT_FRAME:AddMessage("Mimiron: use /mimiron guildnames on|off, /mimiron link on|off, /mimiron ptt voice|dictation, /mimiron status, /mimiron probe, or /mimiron focus <label>")
+        DEFAULT_CHAT_FRAME:AddMessage("Mimiron: use /mimiron guildnames on|off, /mimiron link on|off, /mimiron ptt voice|dictation, /mimiron status, /mimiron probe, /mimiron ah <field> <value>, or /mimiron focus <label>")
     end
 end

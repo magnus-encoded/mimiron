@@ -128,7 +128,8 @@ What tehuti's plugin API could enforce for every plugin, so policy does not depe
 > game controller and voice, in the spirit of Steam Big Picture. Mimiron is a small
 > open-source Tehuti plugin for World of Warcraft. WoW's own gamepad support covers
 > play, but chat still needs a keyboard. Mimiron lets a player dictate a chat message
-> to a channel they choose, and open the spellbook, bags or map by voice.
+> to a channel they choose, and open the game's panels (spellbook, bags, map, quest
+> log, talents and the like) by voice.
 >
 > What it does: when the player speaks or presses a button, it sends at most one key
 > press from the player's own WoW key bindings. For dictated chat, it opens the chat

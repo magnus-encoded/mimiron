@@ -70,6 +70,17 @@ input device: one human act gives one keybinding, the same as a keyboard.
    The one unprompted input is `/reload` (Enter, text, Enter), sent only when the add-on
    asks, after a 5 s powerline warning, out of combat, with the chat box closed, with no
    cast or shop window and no draft, at most once per 10 minutes (`src/mimiron/link.clj`).
+   **Third exception (owner, 2026-11-14): voice fills a WoW text field.** One spoken phrase
+   may fill one field of any focused WoW text box, such as the auction house's search,
+   quantity, price, sort, pick and listing time. It never sends, accepts, buys, bids or
+   posts: those stay on the player's own button press. Limits: the phrase fills one field
+   and nothing else. Where Mimiron's add-on does the fill, the phrase drafts one
+   `/mimiron …` line that only the player's A sends, and B cancels it. The one compound
+   step is that a search phrase also runs that search, since a search box is only filled
+   to be searched. A sort phrase makes at most one sort query. The add-on's feedback names
+   the field, never its content, and neither side logs what was filled. The add-on never
+   calls a buy, bid, post or confirm API. Auction house: `src/mimiron/auction.clj` and
+   `addon/Mimiron/Auction.lua` (#6). Issue #20 generalises the fill path to other boxes.
 5. **Only the user's bindings.** We press keys the user bound in WoW. We never write
    WoW files, change bindings or inject macros. We never touch the client or its files.
 6. **One account, one window.** No broadcasting to other clients and no multibox help.

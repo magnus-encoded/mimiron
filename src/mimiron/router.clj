@@ -257,9 +257,8 @@
   (if in-game? state (assoc state :switching false)))
 
 (defn situation
-  "Follows the game link's {:group :auction}. Joining or leaving a group makes its channel the
-  default (say when solo), replacing the player's pick, but only while chat is on, and a draft
-  keeps its box. The auction house opening enters auction mode; closing it leaves it, back to the
+  "Follows the game link's {:group :auction}. Joining a group makes its channel the default only
+  while no channel is chosen (chat off); a chosen channel never moves with the group. The auction house opening enters auction mode; closing it leaves it, back to the
   channel underneath. Only changes count: the first situation seen is recorded. Mimiron's own
   state only, never an action."
   [state {:keys [group auction]}]
@@ -268,8 +267,9 @@
         opened? (and auction (not (:auction before)))
         closed? (and before (not auction) (:auction before))]
     (cond-> (assoc state :situation {:group group :auction (boolean auction)})
-      (and regrouped? (:channel state))
-      (-> (assoc :channel (situation-channels group) :switching false) (dissoc :target))
+      ;; Owner ruling (#12 Q1): a chosen channel only moves by a manual switch.
+      (and regrouped? (nil? (:channel state)) (not= :solo group))
+      (assoc :channel (situation-channels group))
       opened? (assoc :auction true)
       closed? (assoc :auction false))))
 

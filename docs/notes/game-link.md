@@ -30,17 +30,18 @@ Blizzard's `AuctionHouseDocumentation.lua` (C_AuctionHouse, github.com/Gethe/wow
 ## Modes from the situation (Mimiron's state only)
 `router/situation`, applied to each decoded frame in `main.clj` (so only while the core
 offers `screen_probe`). It never sends input.
-- Group joined, left or changed: the default channel becomes say, party, raid or
-  battleground, replacing the player's pick. Only while chat is on; chat off stays off. A
-  picked channel stays until the group next changes. An open draft keeps its box (the
-  change applies after A or B, as for a spoken channel change).
+- Group joined or changed: a chosen channel never moves (owner ruling, #12 Q1, 2026-11-14).
+  A party kept into a battleground stays party until the player switches by hand, as when
+  typing. Only when no channel is chosen yet (chat off, solo or fresh) does joining a party,
+  raid or battleground make that channel the default; leaving a group sets nothing. A whisper
+  and a switch in progress survive a group change. An open draft keeps its box.
 - The first frame seen is only recorded, so a plugin restart or `/mimiron link on` keeps
   the player's pick. A missing strip (loading screen) changes nothing.
 - Auction house open: auction mode, powerline "Auction". Dictation types nothing; voice
   actions, command phrases, A and B work as before. Its vocabulary
   (`router/auction-vocabulary`) is an empty stub: search or buy need a fair-play review and
   an owner ruling. Picking a channel leaves the mode; closing the house returns to the
-  channel underneath, which a group change may have moved.
+  channel underneath, which a group change never moves.
 Decoder: `src/mimiron/link.clj`; cross-checked by `test/fixtures/link-strip.edn`,
 which the real Lua writes (regenerate it with a stub-API harness when the format changes).
 

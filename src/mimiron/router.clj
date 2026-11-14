@@ -190,7 +190,8 @@
   ([state bound text] (speech state bound text identity))
   ([state bound text shape] (speech state bound text shape []))
   ([{:keys [channel paused] :as state} bound text shape names]
-  (let [said (normalize text)
+  (let [state (dissoc state :notice)
+        said (normalize text)
         target (whisper-target said names)
         line (fn [] (let [t (str/trim text)] (if (= "yell" channel) (shape t) t)))]
     (cond
@@ -212,10 +213,15 @@
       (and (:auction state) (auction-vocabulary said)) [state []]
       ;; Screenshot can fire with a draft: PrintScreen types no character.
       ;; Other voice actions would type letters into the open chat box.
-      (voice-action said) [state (if-let [k (and (or (not (:draft state))
-                                                       (= "SCREENSHOT" (voice-action said)))
-                                                 (speech-key (bindings/key-for bound (voice-action said))))]
-                                   [k] [])]
+      (voice-action said)
+      (let [k (and (or (not (:draft state)) (= "SCREENSHOT" (voice-action said)))
+                   (speech-key (bindings/key-for bound (voice-action said))))]
+        (cond
+          k [state [k]]
+          ;; An open draft blocks panels on purpose; only a missing key is worth telling.
+          (:draft state) [state []]
+          :else [(assoc state :notice (str "No key bound: " (str/replace said #"^open (the |my )?" "")))
+                 []]))
       ;; A command opens its own box and waits for A; it never joins an open draft.
       (command-for said) (if (:draft state)
                            [state []]
@@ -235,7 +241,14 @@
   (let [i (.indexOf ^java.util.List channels channel)]
     (channels (mod (+ i delta) (count channels)))))
 
+(declare button*)
+
 (defn button
+  "Handles one button press or release; clears any no-key notice. See `button*`."
+  [state via name pressed?]
+  (button* (dissoc state :notice) via name pressed?))
+
+(defn- button*
   "Handles one button press or release. `via` is :pad for a virtual-pad override,
   where the plugin presses Enter itself, or :request for a button request.
   The core sends Enter on request-side South; release clears its draft. Returns [state actions]."
@@ -275,8 +288,9 @@
 
 (defn status
   "The powerline text: auction mode, else the channel, marked while paused or switching."
-  [{:keys [channel target paused switching auction]}]
+  [{:keys [channel target paused switching auction notice]}]
   (cond
+    notice notice
     auction "Auction"
     channel
     (str (spelt channel (str/capitalize channel))

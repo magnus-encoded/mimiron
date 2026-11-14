@@ -73,3 +73,22 @@
   (let [lua (slurp "addon/Mimiron/Mimiron.lua")]
     (doseq [action (set (vals r/voice-action-bindings))]
       (is (str/includes? lua (str "\"" action "\"")) action))))
+
+(deftest an-action-with-no-key-says-so-and-presses-nothing
+  (let [[st acts] (r/speech r/initial {} "open currency")]
+    (is (= [] acts))
+    (is (= "No key bound: currency" (r/status st)))
+    (is (= "No key bound: group finder" (r/status (first (r/speech r/initial {} "open group finder")))))))
+
+(deftest a-key-tehuti-cannot-press-says-so
+  (let [[st acts] (r/speech r/initial {"CTRL-NUMPAD1" "TOGGLETALENTS"} "open talents")]
+    (is (= [] acts))
+    (is (= "No key bound: talents" (r/status st)))))
+
+(deftest the-notice-clears-on-the-next-utterance-or-button
+  (let [st (first (r/speech r/initial {} "open currency"))]
+    (is (nil? (r/status (first (r/speech st {} "hello")))))
+    (is (nil? (r/status (first (r/button st :pad "north" true)))))))
+
+(deftest a-bound-action-leaves-no-notice
+  (is (nil? (r/status (first (r/speech r/initial {} "open talents"))))))

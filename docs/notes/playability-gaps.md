@@ -103,12 +103,12 @@ Update #2 when convenient.
 | 21 | Chat: whisper, reply | Mim (done) | Built 2026-11-12: `reply` channel (`/r`) and "whisper <name>" for party and guild names (118da87, a0b477f) [V, router.clj]. Name recognition improves later with #4 / tehuti #526. |
 | 22 | Chat: fix a misheard draft | Gap (cancel and redo works) | No word editing; draft-in-bar proposal [V, draft-in-bar.md]. Not a keyboard blocker: B then redictate. |
 | 23 | Chat: item/quest links, clicking names | Gap-C | Links are inserted by shift-clicking items and names are clicked in chat [A]. |
-| 24 | Mimiron's own add-on commands (`/mimiron guildnames on`, `link off`, `probe`) | Mim (done) | Built: a fixed phrase table drafts each whole command for A ("guild names on", "link off", "mimiron probe", "roll", "reload ui") (7eb828b; ptt phrases 3e89e1b) [V, router.clj `commands`]. Debug verbs before push: issue #14. |
+| 24 | Mimiron's own add-on commands (`/mimiron guildnames on`, `link off`, `status`, `ptt`) | Mim (done) | Built: a fixed phrase table drafts each whole command for A ("guild names on", "link off", "mimiron status", "roll", "reload ui") (7eb828b; ptt phrases 3e89e1b) [V, router.clj `commands`]. Debug verbs `/mimiron probe` and `/mimiron focus` and the "mimiron probe" phrase removed by owner ruling 2026-11-14 (#14, 9d90b7f); the add-on clears their saves at login. |
 | 25 | `/reload`, `/logout`, `/console` CVars | Mim for `/reload` (game link only); rest **Gap-K** | `/reload` only on the add-on's request [V, link.clj, fair-play.md]; game link blocked on tehuti `screen_probe` [V, game-link.md]. `/console GamePad*` tweaks need typing [V, S3]. |
 | 26 | Cinematics, shop | WoW | `GamepadCinematicSkipButton`, `CatalogShopSetupGamepad` [V, S4]. |
 | 27 | Screenshots | Mim | voice "screenshot" [V, router.clj]. |
-| 28 | Mimiron voice actions vs bindings | Works on defaults only | Account `bindings-cache.wtf` is empty and characters have none [V, S5], so `key-for` always falls back to `default-keys` [V, bindings.clj]. If WoW Forever keeps bindings elsewhere, rebinding a key breaks the voice action [A]. |
-| 29 | Opening panels: character, reputation, honor, talents, professions, quest log, guild, friends, collections, currency, raid, group finder | Mim (voice), defaults [A] | Built 2026-11-14 (a9c2e9d): "open <panel>" presses that panel's binding, one key, never into a draft [V, router.clj `voice-action-bindings`]. Action names from WoW Forever's `Bindings_Camelot.xml` (wow-ui-source `forever`) [V]; default keys are retail's (C U H N K L J O Shift-P) [A], since client defaults aren't in the UI source. Currency, raid, group finder have no default and need a binding. `/mimiron probe` now records `binding.<ACTION>` keys to check (R11). The pad's own LB+RB chords cover backpack, quest tracker, chat, buffs [V, S1]. |
+| 28 | Mimiron voice actions vs bindings | Mim (done, #9) | Built 2026-11-14 (9d90b7f): Mimiron reads WoW's own `bindings-cache.wtf` read only, `bind KEY ACTION` lines only, again on each WoW focus and before each phrase when the file changed [V, bindings.clj `watcher`]. The player's key wins, else the default while unbound elsewhere. On disk 2026-11-14 the account file (`WTF/Account/<account>/bindings-cache.wtf`) exists but is empty (0 bytes) and no character (`<account>/<realm>/<character>/`) has one [V], so today every voice action uses the defaults. Character-specific bindings need `MIMIRON_BINDINGS`: the files don't say which character is logged in. |
+| 29 | Opening panels: character, reputation, honor, talents, professions, quest log, guild, friends, collections, currency, raid, group finder | Mim (voice), defaults [A] | Built 2026-11-14 (a9c2e9d): "open <panel>" presses that panel's binding, one key, never into a draft [V, router.clj `voice-action-bindings`]. Action names from WoW Forever's `Bindings_Camelot.xml` (wow-ui-source `forever`) [V]; default keys are retail's (C U H N K L J O Shift-P) [A], since client defaults aren't in the UI source. Currency, raid, group finder have no default and need a binding. The probe check (R11) is dropped with `/mimiron probe` (#14); a rebind now reaches voice through `bindings-cache.wtf` (row 28), so a wrong default only matters until the player binds that panel. The pad's own LB+RB chords cover backpack, quest tracker, chat, buffs [V, S1]. |
 
 Mail (row 11) is used to send items, with or without cash on delivery, not for communication, so its text needs are a recipient name and amounts (owner, 2026-11-12).
 
@@ -174,8 +174,8 @@ prices, trade gold, stack counts, LFG listing.**
   screen reading and must stay off for WoW (fair-play P4).
 
 **G-bindings (row 28): voice actions ignore the player's rebinds.**
-- Mimiron side (ours now): find where WoW Forever stores key bindings (question R6),
-  read it read-only as today. **Done 2026-11-14 (row 29):** voice actions for character,
+- Mimiron side: read WoW's `bindings-cache.wtf` read only, re-read on focus and on change.
+  **Done 2026-11-14 (#9, row 28).** **Done 2026-11-14 (row 29):** voice actions for character,
   reputation, honor, talents, professions, quest log, guild, friends, collections, currency,
   raid and group finder. Game menu is left out: its key is Escape, which speech never
   presses, and the pad's Menu button opens it (S1).
@@ -199,16 +199,18 @@ Ask Magnus to perform the action; never inject input (AGENTS.md rules).
   LFG listing, talents, settings, AH tabs, character-select AddOns list?
 - R5. Ground-targeted spells: reticle or cursor? Map waypoint placement: pad path?
 - R6. Where does WoW Forever keep keyboard bindings, given the empty `bindings-cache.wtf`?
+  Mimiron now re-reads that file on focus and change (row 28). To confirm it is the store:
+  rebind one panel key in WoW's Key Bindings menu, press Okay, and check the file's size (not
+  its content) grows; then "open <panel>" should press the new key.
 - R7. Stack split, buy quantity, trade gold and AH prices: does the pad offer a stepper,
   or only a text field?
 - R8. Is there a binding or button that toggles the pad cursor (`SetGamePadCursorControl`)?
 - R9. Delete-item and other "type to confirm" popups: is there a pad path (S4 strings)?
 - R10. Issue #3: record the playtest list there; it would replace most [A] marks above.
-- R11. After the add-on update, run `/mimiron probe` then `/reload`, and report the
-  `binding.*` lines of the newest `MimironDB.probe` entry (key names only). They confirm
-  or correct the default keys in `src/mimiron/bindings.clj` (row 29) and show whether
-  WoW Forever has default keys for currency, raid and group finder. Also try "open quest
-  log" and "open talents" by voice: does each open the panel?
+- R11. Dropped 2026-11-14 with `/mimiron probe` (#14); no probe ever saved `binding.*` lines,
+  so the defaults in `src/mimiron/bindings.clj` stay retail's [A]. Still worth a playtest: say
+  each "open <panel>" phrase (row 29) and note which panel opens; a wrong one is fixed by binding
+  it in WoW (row 28) or by correcting `default-keys`.
 
 ## Top 5: what most blocks "no keyboard ever"
 

@@ -16,7 +16,8 @@ Read-only audit, 2026-11-03. Mimiron e67bf6e, tehuti `feat/vpad`.
 | Mimiron → compositor, actions | `/channel <text>` as a `text` action plus Enter (`router.clj:56-58`) | Per message | tehuti, then the WoW chat box |
 | Mimiron `status` | Channel name only (`router.clj:84-88`), blank outside WoW (`main.clj:61-66`) | Until next change | On-screen powerline |
 | Mimiron stderr, `main.clj:24-25,86,93` | "bindings from <path>"; `bad line:` + exception message | Inherited by tehuti (`plugins.rs:871`), so same log as above | As compositor log |
-| Mimiron reads, `bindings.clj:54-78` | `~/.local/bin/wow-forever` (launcher), `WTF/Account/*/bindings-cache.wtf` | Parsed once at start; never written | Mimiron |
+| Mimiron reads, `bindings.clj` `cache-file`, `watcher` | `~/.local/bin/wow-forever` (launcher); WoW's own key bindings file, `WTF/Account/<account>/bindings-cache.wtf` (newest account), or the account or character file named in `MIMIRON_BINDINGS`. Only `bind KEY ACTION` lines are kept: spell, macro, item and click bindings (they name the player's own spells, macros, items) and every other line are dropped; a file over 1 MiB isn't read. Reviewed 2026-11-14 (#9): a key-bindings file holds no words, chat or other players, so reading it is fine | Read at start, then again on each WoW focus and before each phrase if its path, time or size changed (one stat otherwise); never while another app has focus; never written, never logged | Mimiron |
+| Add-on debug verbs (removed 2026-11-14, #14) | `/mimiron probe` (API presence, binding keys, voice CVars) and `/mimiron focus <label>` saved to `MimironDB` are gone, with the "mimiron probe" phrase. The add-on clears `MimironDB.probe` and `MimironDB.focus` at login | Gone after the next login | Nobody |
 | Game link, `src/mimiron/link.clj` | Add-on strip sampled by tehuti: party/raid names, combat/chat/busy flags; overflow names from `Mimiron.lua` `linknames` | Latest frame in memory; names sent to tehuti as `speech.hints` hotwords | Mimiron, tehuti's speech priming |
 | Game link voice state, `link.clj`, `main.clj` | Voice chat on, via Discord, keep-dictation bits and the player's PTT key name. Never audio, channel or member names, or speaking state | Latest frame in memory; the key goes to tehuti in `push_to_talk.route` | Mimiron, tehuti |
 | Network | None in Mimiron (deps: jsonista only). Whisper runs locally in the sidecar | n/a | n/a |
@@ -65,7 +66,8 @@ and clears the boolean; there is no text to clear. Sending clears it too.
 - It keeps nothing: once a line is sent or cancelled, Mimiron forgets it.
   No files, no history, no logs of what you said.
 - It never goes online. Speech is turned into text on your own computer.
-- The only game files it reads are your key bindings, and it never changes
+- The only game files it reads are your key bindings (WoW's own
+  `bindings-cache.wtf`, key-to-action lines only), and it never changes
   them. Exception, off by default: with `/mimiron guildnames on`, your guild
   members' names from Mimiron's own add-on file; local, never logged, no chat.
 

@@ -100,10 +100,10 @@ Update #2 when convenient.
 | 18 | Macros | **Gap-K**, out of scope | Macro text editor [A]; macros out of scope [V, #2]; fair play bans injecting macros [V, fair-play.md P5]. |
 | 19 | Emotes, social slash commands (/dance, /roll, /who) | **Gap-K** | No route in Mimiron [V, router.clj]; radial context menu exists [V, S4] but emote coverage unknown [A]. Waits on Blizzard's answer [V, #2]. |
 | 20 | Chat: channels | Mim | Dictation, sticky channel, A sends, B clears and cancels [V, router.clj]. Channel words misheard [V, #4]. |
-| 21 | Chat: whisper, reply | **Gap-K** | No `/w` or `/r` channel [V, router.clj `channels`]. |
+| 21 | Chat: whisper, reply | Mim (done) | Built 2026-11-12: `reply` channel (`/r`) and "whisper <name>" for party and guild names (118da87, a0b477f) [V, router.clj]. Name recognition improves later with #4 / tehuti #526. |
 | 22 | Chat: fix a misheard draft | Gap (cancel and redo works) | No word editing; draft-in-bar proposal [V, draft-in-bar.md]. Not a keyboard blocker: B then redictate. |
 | 23 | Chat: item/quest links, clicking names | Gap-C | Links are inserted by shift-clicking items and names are clicked in chat [A]. |
-| 24 | Mimiron's own add-on commands (`/mimiron guildnames on`, `link off`, `probe`) | **Gap-K** | Only reachable by typing a slash command [V, Mimiron.lua]. |
+| 24 | Mimiron's own add-on commands (`/mimiron guildnames on`, `link off`, `probe`) | Mim (done) | Built: a fixed phrase table drafts each whole command for A ("guild names on", "link off", "mimiron probe", "roll", "reload ui") (7eb828b; ptt phrases 3e89e1b) [V, router.clj `commands`]. Debug verbs before push: issue #14. |
 | 25 | `/reload`, `/logout`, `/console` CVars | Mim for `/reload` (game link only); rest **Gap-K** | `/reload` only on the add-on's request [V, link.clj, fair-play.md]; game link blocked on tehuti `screen_probe` [V, game-link.md]. `/console GamePad*` tweaks need typing [V, S3]. |
 | 26 | Cinematics, shop | WoW | `GamepadCinematicSkipButton`, `CatalogShopSetupGamepad` [V, S4]. |
 | 27 | Screenshots | Mim | voice "screenshot" [V, router.clj]. |

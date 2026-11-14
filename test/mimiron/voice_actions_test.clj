@@ -84,9 +84,9 @@
     (is (= "No key bound: group finder" (r/status (first (r/speech r/initial {} "open group finder")))))))
 
 (deftest a-key-tehuti-cannot-press-says-so
-  (let [[st acts] (r/speech r/initial {"CTRL-NUMPAD1" "TOGGLETALENTS"} "open talents")]
+  (let [[st acts] (r/speech r/initial {"CTRL-NUMPAD1" "TOGGLECURRENCY"} "open currency")]
     (is (= [] acts))
-    (is (= "No key bound: talents" (r/status st)))))
+    (is (= "No key bound: currency" (r/status st)))))
 
 (deftest the-notice-clears-on-the-next-utterance-or-button
   (let [st (first (r/speech r/initial {} "open currency"))]

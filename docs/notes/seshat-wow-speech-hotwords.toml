@@ -1,0 +1,30 @@
+# Draft for seshat, the single writer of ~/.config/tehuti. Mimiron does not edit it.
+#
+# Target: ~/.config/tehuti/steam_proton/context.toml (the World of Warcraft context).
+# Add the [speech] table below. Evidence: docs/notes/mode-switch-speech.md.
+#
+# Valid only once tehuti #526 lands. Today (tehuti v0.123.0) a context's [speech]
+# table maps phrases to actions, so `hotwords = [...]` there would be read as a
+# phrase or rejected. Until #526: do not apply this; the words reach Whisper only
+# through ~/.config/tehuti/vocabulary.txt, which is global (every app) and is not
+# recommended for game words.
+#
+# Order matters: the sidecar keeps hotwords until the joined string would pass 64
+# tokens, so the trigger and the channels go first. These 14 words come to 34
+# tokens (measured with the faster-whisper small tokenizer; the first nine alone, 19).
+
+[speech]
+hotwords = ["chat with", "say", "party", "guild", "raid", "battleground", "yell", "general", "reply",
+            "officer", "raid warning", "trade", "LFG", "instance"]
+
+# Requests to the core that go with this (see the note for the numbers):
+#
+# 1. In a context that declares hotwords, prime with the context's words and the
+#    plugin's speech.hints only. Do not prepend the global vocabulary (~/Projects
+#    folder names, skill names, app names): in WoW it fills the 64-token budget
+#    before any game word and primes Whisper towards words never said there.
+# 2. Advertise the feature in initialize, `options.speech_hints = true`, so
+#    Mimiron turns it on without a release (it already reads that flag).
+# 3. Mimiron sends `speech.hints {scope: "chat", hotwords: [...]}` with the same
+#    14 words first and then up to 18 names (32 entries at most). It ignores
+#    `speech.hints.status` quietly. Hotword text is never logged on either side.

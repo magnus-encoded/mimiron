@@ -1,0 +1,34 @@
+# DRAFT for seshat: install as ~/.config/tehuti/battlenet/context.toml (new directory).
+# Do not install by hand; seshat is the single writer of ~/.config/tehuti.
+# Rationale and evidence: docs/notes/launcher-controller.md (Mimiron repo).
+#
+# The Battle.net Launcher reaches tehuti through xwayland-satellite with the same
+# app_id as WoW (steam_proton) but the title "Battle.net". The steam_proton context
+# is titled "World of Warcraft", so the launcher matches no context today and falls
+# to the global "*" one: pad grabbed, D-pad/face buttons turned into arrow keys,
+# Enter, Escape, Backspace, virtual pad parked at rest. This context hands the pad
+# to the launcher the same way WoW gets it.
+#
+# virtual = true (not plain passthrough) on purpose: the launcher and WoW share one
+# Wine prefix and one winedevice.exe, which already holds the Tehuti virtual pad open.
+# With plain passthrough the parked virtual pad would stay plugged in at rest beside
+# the ungrabbed physical pad, and Wine would see two controllers.
+#
+# Pad map (Battle.net's own controller navigation; UNVERIFIED under Wine, owner
+# reports the launcher has native controller support): the launcher reads the pad
+# itself, so no button mappings. Guide stays with tehuti (hold = system menu),
+# a long View hold takes the pad back for keyboard-style navigation.
+app_id = "steam_proton"
+title = "Battle.net"
+# No label: contexts.md says labels come from the untitled context only.
+buttons = {}
+
+[pad]
+passthrough = true
+virtual = true
+push_to_talk = ["record"]
+
+# Second launcher window seen in the log (2 key deliveries). Titles match exactly,
+# so it needs its own context if the owner wants the pad there too:
+#   ~/.config/tehuti/battlenet-friends/context.toml, identical but
+#   title = "Battle.net - Friends"

@@ -221,11 +221,13 @@
                        hint-budget))))
 
 (defn- language
-  "The speech language to hold: Norwegian for party, guild and officer chat, English otherwise.
+  "The session override for this channel, else Norwegian for party, guild and officer; English otherwise.
   Nil outside the game, where Tehuti has cleared the setting anyway."
   [world]
   (when (:game world)
-    (if (#{"party" "guild" "officer"} (:channel (:state world))) "no" "en")))
+    (let [{:keys [channel language-overrides]} (:state world)]
+      (or (get language-overrides channel)
+          (if (#{"party" "guild" "officer"} channel) "no" "en")))))
 
 (defn- sync!
   "Sends overrides, status and speech language when they changed since the last message."

@@ -26,7 +26,9 @@
 
 ;; Likely speech-to-text mishearings, mapped to the channel meant.
 (def ^:private channel-words
-  {"say" "say" "sigh" "say" "c" "say" "see" "say" "sea" "say"
+  {"si" "say" "sei" "say"
+   "gruppe" "party" "parti" "party" "laug" "guild"
+   "say" "say" "sigh" "say" "c" "say" "see" "say" "sea" "say"
    "party" "party" "potty" "party" "parity" "party" "pardee" "party"
    "guild" "guild" "guilt" "guild" "gild" "guild"
    "yell" "yell" "yelled" "yell" "yelp" "yell" "yellow" "yell"
@@ -44,7 +46,7 @@
    "instance" "instance" "instance chat" "instance"})
 
 ;; "cat with" is how the recogniser has heard "chat with".
-(def ^:private chat-prefixes ["chat with " "chat to " "chat in " "cat with " "cat to " "cat in " "chat "])
+(def ^:private chat-prefixes ["sjatt med " "chatt med " "chat med " "chat with " "chat to " "chat in " "cat with " "cat to " "cat in " "chat "])
 (def ^:private switch-phrases #{"switch channel" "switch channels" "change channel" "which channel"})
 (def ^:private stop-phrases #{"stop chat" "stop chatting" "end chat" "chat off" "chat mode off"})
 (def ^:private pause-phrases #{"pause chat" "pause dictation"})
@@ -135,8 +137,8 @@
 ;; How the recogniser hears "chat" and "with" (docs/notes/mode-switch-speech.md). A heard
 ;; "that" or "check your" is not a trigger: a lead needs a connector and a channel after it.
 (def ^:private chat-leads
-  #{"chat" "chet" "chad" "chap" "chapp" "chart" "cat" "shat" "shut" "short" "check" "jaap"})
-(def ^:private connectors #{"with" "wit" "was" "would" "will" "to" "in" "be" "we"})
+  #{"sjatt" "chatt" "chat" "chet" "chad" "chap" "chapp" "chart" "cat" "shat" "shut" "short" "check" "jaap"})
+(def ^:private connectors #{"med" "with" "wit" "was" "would" "will" "to" "in" "be" "we"})
 ;; Never a channel, however close it sounds ("chat with you" is a chat line).
 (def ^:private not-channels
   #{"you" "ya" "yeah" "yes" "yo" "us" "me" "him" "her" "them" "someone" "somebody" "sis"
@@ -152,8 +154,10 @@
   (sounds/closest (by-sound (count slot) {}) (str/join " " slot)))
 
 (def mode-hotwords
-  "What tehuti primes dictation with in WoW: the trigger, then every channel in D-pad order."
-  (into ["chat with"] (map #(spelt % %)) channels))
+  "What tehuti primes dictation with in WoW: the trigger, channels in D-pad order, and whole English commands."
+  (into (into ["chat with"] (map #(spelt % %)) channels)
+        (concat (map #(str "chat with " (spelt % %)) channels)
+                ["switch channel" "speak English" "speak Norwegian"])))
 
 (defn- sounds-like-a-switch
   "\"<chat-like> <connector> [the|a] <one or two words>\": the channel meant, by alias or sound."
@@ -171,6 +175,13 @@
                (channel-for (str/replace (subs said (count %)) #"^(the|a) " "")))
             chat-prefixes)
       (sounds-like-a-switch said)))
+
+;; Exact whole-phrase aliases keep ordinary dictation out of the command path.
+(def ^:private language-phrases
+  {"speak norwegian" "no" "speak norweigan" "no" "speak norway" "no"
+   "speak norsk" "no" "snakk norsk" "no" "snak norsk" "no" "snakk norskt" "no"
+   "speak english" "en" "speak inglish" "en" "speak engelsk" "en"
+   "snakk engelsk" "en" "snak engelsk" "en" "snakk englesk" "en"})
 
 (defn- whisper-target
   "For a \"whisper <name>\" utterance, the known name meant (nil when unknown), else ::none."
@@ -201,10 +212,18 @@
         target (whisper-target said names)
         line (fn [] (let [t (str/trim text)] (if (= "yell" channel) (shape t) t)))]
     (cond
+      (language-phrases said)
+      [(if channel
+         (-> state
+             (assoc-in [:language-overrides channel] (language-phrases said))
+             (assoc :notice (str (spelt channel (str/capitalize channel)) ": "
+                                 (if (= "no" (language-phrases said)) "Norwegian" "English"))))
+         state)
+       []]
       (and channel (switch-phrases said)) [(assoc state :switching true :auction false) []]
       ;; Mode changes cannot safely close a box: it may now belong to the player.
       ;; The situation and auction mode belong to the game, not to the chat mode.
-      (stop-phrases said) [(merge initial (select-keys state [:draft :situation :auction])) []]
+      (stop-phrases said) [(merge initial (select-keys state [:draft :situation :auction :language-overrides])) []]
       (and channel (pause-phrases said)) [(assoc state :paused true) []]
       (and channel (resume-phrases said)) [(assoc state :paused false) []]
       ;; Any "whisper ..." is a mode change; an unknown name changes nothing.

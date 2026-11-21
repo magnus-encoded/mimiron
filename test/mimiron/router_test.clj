@@ -413,8 +413,32 @@
 (deftest the-mode-hotwords-are-the-trigger-and-every-channel
   (is (vector? r/mode-hotwords))
   (is (= "chat with" (first r/mode-hotwords)))
-  (is (= r/channels (map r/normalize (rest r/mode-hotwords))) "in D-pad order, the old channels first")
+  (is (= r/channels (map r/normalize (take (count r/channels) (rest r/mode-hotwords)))) "in D-pad order, the old channels first")
   (is (some #{"LFG"} r/mode-hotwords) "spelt as Whisper writes it")
   (testing "every hotword picks its channel"
     (doseq [[word channel] (map vector (rest r/mode-hotwords) r/channels)]
       (is (= channel (:channel (say r/initial (str "chat with " word)))) word))))
+
+(deftest norwegian-channel-aliases
+  (doseq [trigger ["sjatt med" "chatt med" "chat med"]
+          [word channel] [["si" "say"] ["sei" "say"] ["gruppe" "party"]
+                          ["parti" "party"] ["laug" "guild"]]]
+    (is (= channel (:channel (say r/initial (str trigger " " word)))))))
+
+(deftest language-commands-only-change-session-state
+  (doseq [[language phrases] [["no" ["speak Norwegian" "snakk norsk" "speak norweigan" "snak norsk"]]
+                              ["en" ["speak English" "snakk engelsk" "speak inglish" "snakk englesk"]]]
+          phrase phrases]
+    (let [before (assoc r/initial :channel "party" :draft true)
+          [after actions] (r/speech before {} phrase)]
+      (is (= language (get-in after [:language-overrides "party"])) phrase)
+      (is (:draft after))
+      (is (seq (r/status after)))
+      (is (= [] actions))))
+  (is (= r/initial (say r/initial "speak Norwegian")))
+  (is (= {"party" "en"}
+         (:language-overrides (say r/initial "chat with party" "speak English" "stop chat")))))
+
+(deftest whole-english-commands-prime-dictation
+  (doseq [phrase ["chat with say" "switch channel" "speak English" "speak Norwegian"]]
+    (is (some #{phrase} r/mode-hotwords))))

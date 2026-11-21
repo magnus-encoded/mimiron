@@ -221,3 +221,30 @@
                                   (throw (java.io.IOException. "gone")))}
         out (run-with opts init wow {:id 1 :method "speech" :params {:text "open quest log"}})]
     (is (= [{:type "key" :key "f7"}] (result out 1)))))
+
+(deftest language-overrides-follow-the-channel-for-the-session
+  (let [said (fn [id text] {:id id :method "speech" :params {:text text}})
+        out (session init wow
+                     (said 1 "chat with party") (said 2 "speak English")
+                     (said 3 "chat with guild") (said 4 "chat with party")
+                     (said 5 "stop chat") (said 6 "chat with party")
+                     other wow
+                     (said 7 "chat with say") (said 8 "snakk norsk")
+                     (said 9 "chat with officer") (said 10 "chat with say"))]
+    (is (= ["en" "no" "en" "no" "en" "en" "no"] (languages out)))
+    (is (some #(= {:text "Party: English"} (:params %)) out))
+    (is (some #(= {:text "Say: Norwegian"} (:params %)) out))
+    (is (= [] (:result (first (filter #(= 2 (:id %)) out)))))
+    (is (= [] (:result (first (filter #(= 8 (:id %)) out))))))
+  (is (= ["en" "no"]
+         (languages (session init wow
+                             {:id 1 :method "speech" :params {:text "chat with party"}})))
+      "a new plugin session starts with the defaults"))
+
+(deftest language-commands-are-inert-outside-wow
+  (is (= ["en" "no" "no"]
+         (languages (session init wow
+                             {:id 1 :method "speech" :params {:text "chat with party"}}
+                             other
+                             {:id 2 :method "speech" :params {:text "speak English"}}
+                             wow)))))

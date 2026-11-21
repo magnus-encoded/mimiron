@@ -69,3 +69,15 @@
 (deftest the-static-gate-still-works
   (testing "live-features turns hints on for a core that doesn't advertise them"
     (is (seq (hints (:out (run [(init nil) wow] :opts {:live-features #{"speech.hints"}})))))))
+
+(deftest norwegian-dictation-keeps-whole-english-commands-primed
+  (let [{:keys [out]} (run [(init {:speech_hints true}) wow
+                            (said 1 "chat with say") (said 2 "snakk norsk")
+                            (said 3 "sjatt med gruppe") (said 4 "snakk engelsk")
+                            (said 5 "chat med laug")])]
+    (doseq [hint (hints out)
+            phrase ["chat with say" "switch channel" "speak English"]]
+      (is (some #{phrase} (:hotwords hint)) phrase))
+    (is (= ["en" "no" "en" "no"]
+           (mapv #(get-in % [:params :language])
+                 (filter #(= "speech.language" (:method %)) out))))))

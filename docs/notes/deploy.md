@@ -15,6 +15,10 @@ git archive main | ssh cachyos 'rm -rf ~/mimiron-test && mkdir -p ~/mimiron-test
 ssh cachyos 'cd ~/mimiron-test && clojure -M:test'      # must pass before step 1
 ```
 
+If cachyos is unreachable, a green CI run on a code-only commit stands in, but only if its tree
+equals `main` minus docs: `git diff --quiet <ci-sha> main -- . ':!docs' ':!AGENTS.md' ':!GLOSSARY.md'
+':!.claude' ':!.ignore'` exits 0. Name that run in the report.
+
 ## 1. Build: CI from a code-only branch (default)
 
 `main` carries local-only docs (`docs/`, `AGENTS.md`, `GLOSSARY.md`); never push it. Make one commit on
@@ -101,3 +105,11 @@ Copy only. Never touch `WTF/` or SavedVariables. The player runs `/reload` in ga
 If the strip format changed (version byte in `addon/Mimiron/Link.lua` vs `src/mimiron/link.clj`), the old
 add-on and new plugin can't read each other: install the binary and copy the add-on back to back before
 the restart in step 3, and tell the player the link stays down until their `/reload`.
+
+## Tehuti updates (the owner restarts)
+
+- Test releases (most new protocol features) need `TEHUTI_CHANNEL=prerelease tehuti-update`. Plain
+  `tehuti-update` installs only promoted releases, and silently installs nothing newer.
+- Tehuti restarts only when the owner logs out of the desktop or reboots; restarting WoW or Moonlight
+  doesn't count. Check that it took: `readlink /proc/$(pgrep -x tehuti)/exe` must end in `tehuti`, not
+  `tehuti.prev`, and `~/.local/lib/tehuti/tehuti --version` gives the installed version.

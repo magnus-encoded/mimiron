@@ -46,7 +46,7 @@
    "instance" "instance" "instance chat" "instance"})
 
 ;; "cat with" is how the recogniser has heard "chat with".
-(def ^:private chat-prefixes ["sjatt med " "chatt med " "chat med " "chat with " "chat to " "chat in " "cat with " "cat to " "cat in " "chat "])
+(def ^:private chat-prefixes ["chat with " "chat to " "chat in " "cat with " "cat to " "cat in " "chat "])
 (def ^:private switch-phrases #{"switch channel" "switch channels" "change channel" "which channel"})
 (def ^:private stop-phrases #{"stop chat" "stop chatting" "end chat" "chat off" "chat mode off"})
 (def ^:private pause-phrases #{"pause chat" "pause dictation"})
@@ -142,7 +142,8 @@
 ;; Never a channel, however close it sounds ("chat with you" is a chat line).
 (def ^:private not-channels
   #{"you" "ya" "yeah" "yes" "yo" "us" "me" "him" "her" "them" "someone" "somebody" "sis"
-    "trader"})
+    "trader" "deg" "dem" "meg" "oss" "ham" "henne" "han" "hun" "noen" "alle"
+    "dere" "den" "det" "venner"})
 
 ;; Spoken words the alias map could not foresee are matched by sound (mimiron.sounds),
 ;; but only in the slot after a trigger, never a bare word, and only against channels of as
@@ -154,10 +155,14 @@
   (sounds/closest (by-sound (count slot) {}) (str/join " " slot)))
 
 (def mode-hotwords
-  "What tehuti primes dictation with in WoW: the trigger, channels in D-pad order, and whole English commands."
-  (into (into ["chat with"] (map #(spelt % %)) channels)
-        (concat (map #(str "chat with " (spelt % %)) channels)
-                ["switch channel" "chat in english" "chat in norwegian"])))
+  "English mode words, leaving half the hint budget for names."
+  (into (mapv #(spelt % %) channels)
+        ["switch channel" "chat in english" "chat in norwegian"]))
+
+(def norwegian-mode-hotwords
+  "Whole English channel commands while dictating Norwegian; at most sixteen hints."
+  (into (mapv #(str "chat with " (spelt % %)) channels)
+        ["switch channel" "chat in english" "chat in norwegian"]))
 
 (defn- sounds-like-a-switch
   "\"<chat-like> <connector> [the|a] <one or two words>\": the channel meant, by alias or sound."
@@ -181,8 +186,8 @@
   ;; normalize folds å to a space, so på is matched as "p" here.
   (into {}
         (for [lead ["chat" "chatt" "sjatt" "cat" "chet"]
-              connector ["in" "p" "pa"]
-              [language words] [["no" ["norwegian" "norweigan" "norway" "norsk" "norskt"]]
+              connector ["in" "i" "p" "pa"]
+              [language words] [["no" ["norwegian" "norweigan" "norway" "norsk" "norskt" "bokm l"]]
                                 ["en" ["english" "inglish" "engelsk" "englesk"]]]
               word words]
           [(str lead " " connector " " word) language])))
@@ -223,7 +228,7 @@
              (assoc-in [:language-overrides channel] (language-phrases said))
              (assoc :notice (str (spelt channel (str/capitalize channel)) ": "
                                  (if (= "no" (language-phrases said)) "Norwegian" "English"))))
-         state)
+         (assoc state :notice "Pick a channel first"))
        []]
       (and channel (switch-phrases said)) [(assoc state :switching true :auction false) []]
       ;; Mode changes cannot safely close a box: it may now belong to the player.

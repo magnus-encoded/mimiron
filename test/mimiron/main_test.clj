@@ -291,3 +291,25 @@
                        {:id 1 :method "verb" :params {:verb "mimiron" :text {:secret "private-message"}}}))]
     (is (str/includes? err "InvalidParams"))
     (is (not (str/includes? err "private-message")))))
+
+(deftest verbs-register-once-per-focus-entry
+  (doseq [options [nil {} {:verbs true} {:verbs "verbs"}]]
+    (let [out (session (assoc-in init [:params :options] options)
+                       other wow wow (verb 1 "chat with guild")
+                       (verb 2 "chat in english") (verb 3 "ordinary dictation")
+                       other wow wow)
+          registrations (filter #(= "verbs" (:method %)) out)]
+      (is (= 2 (count registrations)))
+      (let [registered (get-in (first registrations) [:params :verbs 0])]
+        (is (= "mimiron" (:word registered)))
+        (is (= "en" (:locale registered)))
+        (is (every? (set (:hints registered))
+                    ["chat with party" "chat in english" "chat in norwegian"])))
+      (is (every? #(= {:jsonrpc "2.0" :method "verbs"
+                       :params main/verb-registration} %) registrations))
+      (is (= [] (result out 3)))
+      (is (= ["en" "no" "en" "en"] (languages out))))))
+
+(deftest explicit-verbs-capability-can-disable-registration
+  (is (not-any? #(= "verbs" (:method %))
+                (session (assoc-in init [:params :options] {:verbs false}) wow other wow))))

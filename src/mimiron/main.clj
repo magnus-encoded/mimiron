@@ -131,7 +131,9 @@
                    ;; Ask tehuti to sample the add-on's strip, once the core supports it.
                    (when (live? world "screen_probe")
                      (notify! "screen_probe.watch" link/watch))
-                   (assoc world :ready true))
+                   (assoc world :ready true
+                          ;; #863: absent capability means try the harmless notice.
+                          :register-verbs? (not (false? (get-in params [:options :verbs])))))
     "screen_probe"
     ;; Only after asking for it, and only in game: a strip seen elsewhere is ignored.
     (if (and (:game world) (live? world "screen_probe"))
@@ -185,9 +187,11 @@
 ;; spends at most half and sends only what the current mode can use.
 (def hint-budget 32)
 
+(declare ^:private language)
+
 (defn hotwords
-  "Words to prime dictation with. In WoW always the mode words first (router/mode-hotwords:
-  the trigger and every channel), since a switch is said while chatting as often as before.
+  "Words to prime dictation with. In WoW always the mode words first: whole English
+  channel commands in Norwegian, bare channel names in English.
   Then the people the channel reaches: guild names on guild and officer; the group (strip,
   else saved overflow) on every other channel. Nothing outside the game, so
   other apps' dictation stays clean."
@@ -197,7 +201,9 @@
         party (if (and frame (not (:overflow frame))) (:party frame) (:link-names world))]
     (if-not (:game world)
       []
-      (roster/hotwords (concat router/mode-hotwords
+      (roster/hotwords (concat (if (= "no" (language world))
+                                 router/norwegian-mode-hotwords
+                                 router/mode-hotwords)
                                (cond
                                  ;; Auction mode takes no dictation; a channel name leaves it.
                                  (or (nil? channel) switching auction) []
@@ -214,8 +220,14 @@
       (or (get language-overrides channel)
           (if (#{"party" "guild" "officer"} channel) "no" "en")))))
 
+(def verb-registration
+  {:verbs [{:word "mimiron" :locale "en"
+            :hints (vec (concat router/norwegian-mode-hotwords
+                                 ["stop chat" "pause chat" "resume chat"]
+                                 (sort (keys router/voice-action-bindings))))}]})
+
 (defn- sync!
-  "Sends overrides, status and speech language when they changed since the last message."
+  "Sends changed state notices and registers verbs once on each WoW focus entry."
   [before after]
   (when (:ready after)
     (let [[o s] (shown after)
@@ -225,6 +237,9 @@
         (notify! "pad_overrides" {:overrides (mapv #(hash-map :button %) o)}))
       (when (or fresh (not= s s0))
         (notify! "status" {:text s}))
+      (when (and (:game after) (or fresh (not (:game before)))
+                 (:register-verbs? after))
+        (notify! "verbs" verb-registration))
       (let [l (language after)]
         (when (and l (or fresh (not= l (language before))))
           (notify! "speech.language" {:language l})))

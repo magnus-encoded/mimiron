@@ -426,8 +426,8 @@
     (is (= channel (:channel (say r/initial (str trigger " " word)))))))
 
 (deftest language-commands-only-change-session-state
-  (doseq [[language phrases] [["no" ["speak Norwegian" "snakk norsk" "speak norweigan" "snak norsk"]]
-                              ["en" ["speak English" "snakk engelsk" "speak inglish" "snakk englesk"]]]
+  (doseq [[language phrases] [["no" ["chat in norwegian" "chat på norsk" "chat in norweigan" "chatt på norsk"]]
+                              ["en" ["chat in english" "chat på engelsk" "chat in inglish" "chat på englesk"]]]
           phrase phrases]
     (let [before (assoc r/initial :channel "party" :draft true)
           [after actions] (r/speech before {} phrase)]
@@ -435,10 +435,21 @@
       (is (:draft after))
       (is (seq (r/status after)))
       (is (= [] actions))))
-  (is (= r/initial (say r/initial "speak Norwegian")))
+  (is (= r/initial (say r/initial "chat in norwegian")))
   (is (= {"party" "en"}
-         (:language-overrides (say r/initial "chat with party" "speak English" "stop chat")))))
+         (:language-overrides (say r/initial "chat with party" "chat in english" "stop chat")))))
 
 (deftest whole-english-commands-prime-dictation
-  (doseq [phrase ["chat with say" "switch channel" "speak English" "speak Norwegian"]]
+  (doseq [phrase ["chat with say" "switch channel" "chat in english" "chat in norwegian"]]
     (is (some #{phrase} r/mode-hotwords))))
+
+(deftest language-switches-only-the-selected-channel
+  (let [before (assoc r/initial :channel "guild" :language-overrides {"party" "en"})
+        [after actions] (r/speech before {} "chat på norsk")]
+    (is (= {"party" "en" "guild" "no"} (:language-overrides after)))
+    (is (= "guild" (:channel after)))
+    (is (= [] actions)))
+  (doseq [phrase ["chat in english tomorrow" "we chat på norsk" "speak english"]]
+    (let [[after actions] (r/speech (assoc r/initial :channel "say") {} phrase)]
+      (is (nil? (:language-overrides after)))
+      (is (= (str "/s " phrase) (:text (second actions)))))))

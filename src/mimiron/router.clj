@@ -157,7 +157,7 @@
   "What tehuti primes dictation with in WoW: the trigger, channels in D-pad order, and whole English commands."
   (into (into ["chat with"] (map #(spelt % %)) channels)
         (concat (map #(str "chat with " (spelt % %)) channels)
-                ["switch channel" "speak English" "speak Norwegian"])))
+                ["switch channel" "chat in english" "chat in norwegian"])))
 
 (defn- sounds-like-a-switch
   "\"<chat-like> <connector> [the|a] <one or two words>\": the channel meant, by alias or sound."
@@ -178,10 +178,14 @@
 
 ;; Exact whole-phrase aliases keep ordinary dictation out of the command path.
 (def ^:private language-phrases
-  {"speak norwegian" "no" "speak norweigan" "no" "speak norway" "no"
-   "speak norsk" "no" "snakk norsk" "no" "snak norsk" "no" "snakk norskt" "no"
-   "speak english" "en" "speak inglish" "en" "speak engelsk" "en"
-   "snakk engelsk" "en" "snak engelsk" "en" "snakk englesk" "en"})
+  ;; normalize folds å to a space, so på is matched as "p" here.
+  (into {}
+        (for [lead ["chat" "chatt" "sjatt" "cat" "chet"]
+              connector ["in" "p" "pa"]
+              [language words] [["no" ["norwegian" "norweigan" "norway" "norsk" "norskt"]]
+                                ["en" ["english" "inglish" "engelsk" "englesk"]]]
+              word words]
+          [(str lead " " connector " " word) language])))
 
 (defn- whisper-target
   "For a \"whisper <name>\" utterance, the known name meant (nil when unknown), else ::none."
@@ -203,7 +207,8 @@
   `names` (party and guild) are who \"whisper <name>\" may pick."
   ([state bound text] (speech state bound text identity))
   ([state bound text shape] (speech state bound text shape []))
-  ([state bound text shape names]
+  ([state bound text shape names] (speech state bound text shape names false))
+  ([state bound text shape names command-only?]
   (let [;; Help shows until the next utterance, whatever it is.
         {:keys [channel paused] :as state} (-> state (assoc :help false) (dissoc :notice))
         said (normalize text)
@@ -257,7 +262,7 @@
       ;; Enter opens the box on every keyboard layout; "/" is layout-dependent.
       ;; With a draft the box is already open, so extending it sends no key:
       ;; Enter would send the draft. Auction mode types nothing into chat.
-      (and channel (not paused) (not (:auction state)) (seq said))
+      (and (not command-only?) channel (not paused) (not (:auction state)) (seq said))
       [(assoc state :draft true)
        (if (:draft state)
          [{:type "text" :text (str " " (line))}]

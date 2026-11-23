@@ -10,7 +10,10 @@
 
 (defn- atom-number [s]
   (or (small s) (tens s)
-      (when (and s (re-matches #"\d{1,10}" s)) (parse-long s))))
+      (when (and s (re-matches #"\d+" s))
+        ;; Retain numeric recognition beyond the parser's bound, so an enormous
+        ;; amount is refused rather than reclassified as free text.
+        (if (> (count s) 10) (inc cap) (parse-long s)))))
 
 (defn- under-hundred [ws]
   (case (count ws)
@@ -54,8 +57,7 @@
                       amounts
                       (let [[part tail] (split-with (complement coin?) remaining)
                             coin (first tail) n (number-value part)]
-                        (when (and coin n (not (contains? amounts coin))
-                                   (<= 0 n cap))
+                        (when (and coin n (not (contains? amounts coin)))
                           (recur (rest tail) (assoc amounts coin n)))))))
         n (when (and plain? (not (some coin? ws))) (number-value ws))]
     (cond

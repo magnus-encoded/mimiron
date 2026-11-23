@@ -26,14 +26,15 @@
       (is (not (:draft cancelled)))
       (is (not-any? #(= "enter" (:key %)) actions)))))
 
-(deftest refused-quantities-fall-through-to-chat
+(deftest refused-quantities-never-reach-chat
   (doseq [prefix ["trade gold" "stack split" "vendor quantity"]
           value ["" "-1" "1.5" "one two" "25 silver" "99999999999999" "hello" "2\n/run bad"]]
     (let [phrase (str prefix " " value)
-          [state actions] (router/speech (assoc router/initial :channel "party") {} phrase)]
+          [state actions] (router/speech (assoc (windows/open-state router/initial) :channel "party") {} phrase)]
       (is (= {} (quantity/draft phrase)) phrase)
-      (is (= (str "/p " (str/trim phrase)) (:text (second actions))) phrase)
-      (is (:draft state))))
+      (is (empty? actions) phrase)
+      (is (= "quantity fill refused" (:notice state)))
+      (is (not (:draft state)))))
   (doseq [phrase ["trade gold 214749" "stack split zero" "vendor quantity 0"]]
     (is (= {} (quantity/draft phrase)) phrase)))
 

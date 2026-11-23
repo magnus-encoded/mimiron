@@ -221,12 +221,16 @@
         {:keys [channel paused] :as state} (-> state (assoc :help false) (dissoc :notice))
         fill (re-matches #"(?is)^\s*type(?:\s+(.*))?$" text)
         words (some-> (second fill) str/trim fill/prepare)
-        mail-fill (mail/draft text)
-        quantity-fill (quantity/draft text)
+        said (normalize text)
+        mail-fill (when (true? (get-in state [:windows :mail])) (mail/draft text))
+        quantity-window (cond (str/starts-with? said "trade") :trade
+                              (str/starts-with? said "vendor") :merchant
+                              :else :stack-split)
+        quantity-fill (when (true? (get-in state [:windows quantity-window]))
+                        (quantity/draft text))
         fill-line (or (:line quantity-fill) (:line mail-fill)
                       (when (and fill (seq words)) (str "/mimiron fill " words)))
         quantity-open (bindings/key-for bound "OPENCHATSLASH")
-        said (normalize text)
         ;; Auction phrases count only in auction mode; elsewhere the same words are chat.
         phrase (when (:auction state) (auction/parse said))
         target (whisper-target said names)
@@ -236,11 +240,6 @@
       (and fill-line (> (alength (.getBytes ^String fill-line "UTF-8")) 255))
       [(assoc state :notice "too long") []]
       (and quantity-fill (:line quantity-fill) (not (:draft state))
-           ;; Only a decoded, known-open window enables these commands.
-           (true? (get (:windows state)
-                           (cond (str/starts-with? said "trade") :trade
-                                 (str/starts-with? said "vendor") :merchant
-                                 :else :stack-split)))
            quantity-open (not (#{"enter" "escape"} (:key quantity-open))))
       [(assoc state :draft true)
        [quantity-open {:type "text" :text (subs (:line quantity-fill) 1)}]]
@@ -251,6 +250,12 @@
            (not (re-find #"[\r\n]" text)))
       [(assoc state :draft true)
        [enter {:type "text" :text (str "/mimiron fill " words)}]]
+      ;; A recognized fill is consumed even when invalid, unsafe, or a draft is
+      ;; already open. Never append its amount or command text to a chat draft.
+      (or fill mail-fill quantity-fill)
+      [(assoc state :notice (cond fill "text fill refused"
+                                 mail-fill "mail fill refused"
+                                 :else "quantity fill refused")) []]
       (language-phrases said)
       [(if channel
          (-> state

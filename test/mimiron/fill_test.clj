@@ -65,3 +65,29 @@
     (is (= expected (fill/prepare said))))
   (doseq [said ["214749 gold" "2147483647 silver" "214748 gold 3648 copper"]]
     (is (nil? (fill/prepare said)))))
+
+(deftest over-cap-single-coin-amounts-are-refused
+  (doseq [amount ["99999999999 gold" "99999999999 silver" "99999999999 copper"
+                  "2147483648 copper" "214749 gold"]]
+    (is (nil? (fill/prepare amount)))
+    (doseq [state [(assoc router/initial :channel "party")
+                  (assoc router/initial :channel "party" :draft true)]]
+      (let [[after actions] (router/speech state {} (str "type " amount))]
+        (is (empty? actions))
+        (is (= "text fill refused" (:notice after)))
+        (is (= (:draft state) (:draft after)))))))
+
+(deftest fills-cannot-append-to-an-existing-chat-draft
+  (doseq [phrase ["type hello" "type" "type hello\n/run nope"
+                  "mail gold 214749" "mail subject hello"
+                  "trade gold 5" "stack split 0" "vendor quantity 5"]]
+    (let [state (assoc (windows/open-state router/initial) :channel "party" :draft true)
+          [after actions] (router/speech state {} phrase)]
+      (is (empty? actions) phrase)
+      (is (:draft after))
+      (is (re-find #"refused" (:notice after))))))
+
+(deftest unrelated-phrases-still-reach-chat
+  (doseq [phrase ["mail send" "trade tomorrow" "stack of apples" "vendor please" "types of fish"]]
+    (let [[_ actions] (router/speech (assoc (windows/open-state router/initial) :channel "party") {} phrase)]
+      (is (= (str "/p " phrase) (:text (second actions)))))))

@@ -475,17 +475,16 @@
       (is (= [{:type "key" :key "enter"}] send))
       (is (= [] (second (r/button sent :pad "south" false))))
       (is (= [] (second (r/button sent :pad "south" true))))
-      (is (= (if (and (:channel state) (not (:auction state)))
-                 [{:type "text" :text " type replacement"}]
-                 [])
-             (second (r/speech draft {} "type replacement"))))
+      (let [[refused actions] (r/speech draft {} "type replacement")]
+        (is (empty? actions))
+        (is (= "text fill refused" (:notice refused))))
       (is (false? (:draft (first (r/button draft :pad "east" true)))))
       (is (not-any? #(= words %) (vals draft)))))
   (doseq [said ["type" "type   " "type hello\n/run nope" "type hello\rthere"]]
     (is (= [] (second (r/speech r/initial {} said))))))
 
 (deftest fill-like-chat-falls-through
-  (doseq [phrase ["trade gold for mats" "type" "mail subject" "stack split apples"
+  (doseq [phrase ["trade gold for mats" "mail subject" "stack split apples"
                  "vendor quantity please"]]
     (is (= (str "/2 " phrase)
            (:text (second (second (r/speech (assoc r/initial :channel "trade") {} phrase)))))))

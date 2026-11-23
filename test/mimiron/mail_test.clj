@@ -26,16 +26,15 @@
         (is (not (:draft cancelled)))
         (is (not-any? #(= "enter" (:key %)) actions))))))
 
-(deftest invalid-mail-fills-never-become-input-or-chat
+(deftest refused-mail-fills-fall-through-to-chat
   (doseq [phrase ["mail recipient" "mail subject " "mail body" "mail gold"
                   "mail gold -1" "mail gold 1.5" "mail gold 214749"
                   "mail gold one two" "mail gold 25 silver"
                   "mail body hello\n/run bad" "mail subject hello\r/send"]]
     (let [[state actions] (router/speech (assoc router/initial :channel "party") {} phrase)]
       (is (= {} (mail/draft phrase)) phrase)
-      (is (empty? actions) phrase)
-      (is (not (:draft state)))
-      (is (= "Mail fill refused" (:notice state))))))
+      (is (= (str "/p " (str/trim phrase)) (:text (second actions))) phrase)
+      (is (:draft state)))))
 
 (deftest no-mail-send-voice-command
   (is (nil? (mail/draft "mail send")))

@@ -230,21 +230,24 @@
         target (whisper-target said names)
         line (fn [] (let [t (str/trim text)] (if (= "yell" channel) (shape t) t)))]
     (cond
-      quantity-fill (if (and (not (:draft state)) (:line quantity-fill)
-                            quantity-open (not (#{"enter" "escape"} (:key quantity-open))))
-                      [(assoc state :draft true)
-                       [quantity-open {:type "text" :text (subs (:line quantity-fill) 1)}]]
-                      [(assoc state :notice "Quantity fill refused") []])
-      mail-fill (if (and (not (:draft state)) (:line mail-fill))
-                  [(assoc state :draft true)
-                   [enter {:type "text" :text (:line mail-fill)}]]
-                  [(assoc state :notice "Mail fill refused") []])
-      ;; Numeric fills are parsed before drafting; line breaks never submit commands.
-      fill (if (and (not (:draft state)) (seq words)
-                    (not (re-find #"[\r\n]" text)))
-             [(assoc state :draft true)
-              [enter {:type "text" :text (str "/mimiron fill " words)}]]
-             [(assoc state :notice "Fill refused") []])
+      (and quantity-fill (:line quantity-fill) (not (:draft state))
+           ;; Window telemetry is optional; when supplied, require a known-open window.
+           (or (not (contains? state :windows))
+               (true? (get (:windows state)
+                           (cond (str/starts-with? said "trade") :trade
+                                 (str/starts-with? said "vendor") :merchant
+                                 :else :stack-split))))
+           quantity-open (not (#{"enter" "escape"} (:key quantity-open))))
+      [(assoc state :draft true)
+       [quantity-open {:type "text" :text (subs (:line quantity-fill) 1)}]]
+      (and (:line mail-fill) (not (:draft state))
+           (or (not (contains? state :windows)) (true? (get-in state [:windows :mail]))))
+      [(assoc state :draft true) [enter {:type "text" :text (:line mail-fill)}]]
+      (and fill (not (:draft state)) (seq words)
+           (or (not (contains? state :windows)) (true? (get-in state [:windows :text])))
+           (not (re-find #"[\r\n]" text)))
+      [(assoc state :draft true)
+       [enter {:type "text" :text (str "/mimiron fill " words)}]]
       (language-phrases said)
       [(if channel
          (-> state

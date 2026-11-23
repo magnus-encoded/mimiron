@@ -1,5 +1,6 @@
 (ns mimiron.router-test
-  (:require [clojure.test :refer [deftest is testing]]
+  (:require [clojure.string :as str]
+            [clojure.test :refer [deftest is testing]]
             [mimiron.router :as r]
             [mimiron.bindings :as b]))
 
@@ -474,8 +475,29 @@
       (is (= [{:type "key" :key "enter"}] send))
       (is (= [] (second (r/button sent :pad "south" false))))
       (is (= [] (second (r/button sent :pad "south" true))))
-      (is (= [] (second (r/speech draft {} "type replacement"))))
+      (is (= (if (and (:channel state) (not (:auction state)))
+                 [{:type "text" :text " type replacement"}]
+                 [])
+             (second (r/speech draft {} "type replacement"))))
       (is (false? (:draft (first (r/button draft :pad "east" true)))))
       (is (not-any? #(= words %) (vals draft)))))
   (doseq [said ["type" "type   " "type hello\n/run nope" "type hello\rthere"]]
     (is (= [] (second (r/speech r/initial {} said))))))
+
+(deftest fill-like-chat-falls-through
+  (doseq [phrase ["trade gold for mats" "type" "mail subject" "stack split apples"
+                 "vendor quantity please"]]
+    (is (= (str "/2 " phrase)
+           (:text (second (second (r/speech (assoc r/initial :channel "trade") {} phrase)))))))
+  (doseq [[phrase window] [["type hello" :text] ["mail subject hello" :mail]
+                           ["trade gold 5" :trade] ["stack split 5" :stack-split]
+                           ["vendor quantity 5" :merchant]]
+          windows [{} {window false}]]
+    (is (= (str "/p " phrase)
+           (:text (second (second (r/speech (assoc r/initial :channel "party" :windows windows)
+                                          {} phrase)))))))
+  (doseq [[phrase window] [["type hello" :text] ["mail subject hello" :mail]
+                           ["trade gold 5" :trade] ["stack split 5" :stack-split]
+                           ["vendor quantity 5" :merchant]]]
+    (is (str/includes? (:text (second (second
+          (r/speech (assoc r/initial :windows {window true}) {} phrase)))) "mimiron"))))

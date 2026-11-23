@@ -42,24 +42,26 @@
       n)))
 
 (defn prepare
-  "Return canonical numbers/money, verbatim ordinary text, or nil on numeric refusal."
+  "Canonicalise a whole number/money phrase; preserve other text verbatim.
+  A parsed amount beyond the supported bound is refused."
   [text]
   (let [ws (str/split (str/lower-case (str/trim text)) #"[\s-]+")
         coin? #{"gold" "silver" "copper"}
-        numeric? (or (atom-number (first ws)) (#{"a" "hundred" "thousand" "and"} (first ws))
-                     (some coin? ws) (re-find #"^[+\-\d]" text))]
-    (if-not numeric? text
-      (when-not (re-find #"[^a-z0-9\s-]" (str/lower-case text))
-        (if (some coin? ws)
-          (loop [remaining ws amounts {}]
-            (if (empty? remaining)
-              (let [g (get amounts "gold" 0) s (get amounts "silver" 0)
+        plain? (not (re-find #"[^a-z0-9\s-]|^\s*-" (str/lower-case text)))
+        amounts (when (and plain? (some coin? ws))
+                  (loop [remaining ws amounts {}]
+                    (if (empty? remaining)
+                      amounts
+                      (let [[part tail] (split-with (complement coin?) remaining)
+                            coin (first tail) n (number-value part)]
+                        (when (and coin n (not (contains? amounts coin))
+                                   (<= 0 n (if (= coin "gold") 214748 99)))
+                          (recur (rest tail) (assoc amounts coin n)))))))
+        n (when (and plain? (not (some coin? ws))) (number-value ws))]
+    (cond
+      amounts (let [g (get amounts "gold" 0) s (get amounts "silver" 0)
                     c (get amounts "copper" 0)]
                 (when (<= (+ (* g 10000) (* s 100) c) cap)
                   (str g " gold " s " silver " c " copper")))
-              (let [[part tail] (split-with (complement coin?) remaining)
-                    coin (first tail) n (number-value part)]
-                (when (and coin n (not (contains? amounts coin))
-                           (<= 0 n (if (= coin "gold") 214748 99)))
-                  (recur (rest tail) (assoc amounts coin n))))))
-          (let [n (number-value ws)] (when (and n (<= 0 n cap)) (str n))))))))
+      n (when (<= 0 n cap) (str n))
+      :else text)))

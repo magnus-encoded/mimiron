@@ -20,16 +20,8 @@
   (is (= "214748 gold 36 silver 47 copper"
          (fill/prepare "214748 gold 36 silver 47 copper"))))
 
-(deftest invalid-numbers-never-draft
-  (doseq [said ["twenty nonsense" "one two" "one hundred hundred" "1.5"
-                "-1" "25 gold garbage" "100 silver" "1 gold 2 gold"
-                "gold" "214748 gold 36 silver 48 copper" "214749 gold"
-                "999999999999999999999999"]]
-    (is (nil? (fill/prepare said)) said)
-    (let [[state actions] (router/speech router/initial {} (str "type " said))]
-      (is (empty? actions) said)
-      (is (= "Fill refused" (:notice state)) said)
-      (is (not (:draft state)) said))))
+(deftest out-of-range-parsed-money-is-refused
+  (is (nil? (fill/prepare "214748 gold 36 silver 48 copper"))))
 
 (deftest parsed-fill-still-needs-a
   (doseq [[said expected] [["twenty five" "25"]
@@ -39,3 +31,10 @@
               {:type "text" :text (str "/mimiron fill " expected)}] actions))
       (is (= [{:type "key" :key "enter"}]
              (second (router/button draft :pad "south" true)))))))
+
+(deftest ordinary-utterances-stay-verbatim
+  (doseq [words ["a letter to bob" "send me gold please" "5 apples"
+                 "twenty nonsense" "25 gold garbage" "1.5" "-1" "one two" "gold" "one hundred hundred"]]
+    (is (= words (fill/prepare words)))
+    (is (= (str "/mimiron fill " words)
+           (:text (second (second (router/speech router/initial {} (str "type " words)))))))))

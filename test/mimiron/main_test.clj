@@ -315,9 +315,10 @@
                 (session (assoc-in init [:params :options] {:verbs false}) wow other wow))))
 
 (deftest filling-never-logs-the-words
-  (doseq [prefix ["type " "mail recipient " "mail subject " "mail body "]]
-    (let [secret "private mail subject"
-        err (java.io.StringWriter.)]
+  (doseq [prefix ["type " "mail recipient " "mail subject " "mail body "
+                  "trade gold " "stack split " "vendor quantity "]
+          secret ["private mail subject" "twenty five"]]
+    (let [err (java.io.StringWriter.)]
     (with-out-str
       (binding [*err* err]
         (main/run (map #(json/write-value-as-string (assoc % :jsonrpc "2.0"))

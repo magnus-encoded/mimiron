@@ -5,6 +5,7 @@
             [mimiron.bindings :as bindings]
             [mimiron.fill :as fill]
             [mimiron.mail :as mail]
+            [mimiron.quantity :as quantity]
             [mimiron.roster :as roster]
             [mimiron.sounds :as sounds]))
 
@@ -221,12 +222,19 @@
         fill (re-matches #"(?is)^\s*type(?:\s+(.*))?$" text)
         words (some-> (second fill) str/trim fill/prepare)
         mail-fill (mail/draft text)
+        quantity-fill (quantity/draft text)
+        quantity-open (bindings/key-for bound "OPENCHATSLASH")
         said (normalize text)
         ;; Auction phrases count only in auction mode; elsewhere the same words are chat.
         phrase (when (:auction state) (auction/parse said))
         target (whisper-target said names)
         line (fn [] (let [t (str/trim text)] (if (= "yell" channel) (shape t) t)))]
     (cond
+      quantity-fill (if (and (not (:draft state)) (:line quantity-fill)
+                            quantity-open (not (#{"enter" "escape"} (:key quantity-open))))
+                      [(assoc state :draft true)
+                       [quantity-open {:type "text" :text (subs (:line quantity-fill) 1)}]]
+                      [(assoc state :notice "Quantity fill refused") []])
       mail-fill (if (and (not (:draft state)) (:line mail-fill))
                   [(assoc state :draft true)
                    [enter {:type "text" :text (:line mail-fill)}]]

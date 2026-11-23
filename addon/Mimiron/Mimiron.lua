@@ -56,7 +56,10 @@ SlashCmdList.MIMIRON = function(message)
     local ah = string.match(message, "^%s*ah%s+(.*)$") or string.match(message, "^%s*ah%s*$") and ""
     local mail = string.match(message, "^%s*mail%s+(.*)$")
     local fill = string.match(message, "^%s*fill%s+(.*)$")
-    if mail then
+    local quantity = string.match(message, "^%s*quantity%s+(.*)$")
+    if quantity then
+        MimironQuantity.fill(quantity)
+    elseif mail then
         MimironMail.fill(mail)
     elseif fill then
         MimironFill.focused(fill)

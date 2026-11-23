@@ -223,6 +223,8 @@
         words (some-> (second fill) str/trim fill/prepare)
         mail-fill (mail/draft text)
         quantity-fill (quantity/draft text)
+        fill-line (or (:line quantity-fill) (:line mail-fill)
+                      (when (and fill (seq words)) (str "/mimiron fill " words)))
         quantity-open (bindings/key-for bound "OPENCHATSLASH")
         said (normalize text)
         ;; Auction phrases count only in auction mode; elsewhere the same words are chat.
@@ -230,6 +232,9 @@
         target (whisper-target said names)
         line (fn [] (let [t (str/trim text)] (if (= "yell" channel) (shape t) t)))]
     (cond
+      ;; WoW's command chat has a 255-byte budget, including the slash prefix.
+      (and fill-line (> (alength (.getBytes ^String fill-line "UTF-8")) 255))
+      [(assoc state :notice "too long") []]
       (and quantity-fill (:line quantity-fill) (not (:draft state))
            ;; Window telemetry is optional; when supplied, require a known-open window.
            (or (not (contains? state :windows))

@@ -38,3 +38,20 @@
     (is (= words (fill/prepare words)))
     (is (= (str "/mimiron fill " words)
            (:text (second (second (router/speech router/initial {} (str "type " words)))))))))
+
+(deftest fill-command-length-includes-prefix
+  (doseq [prefix ["type " "mail subject " "mail body "]
+          :let [command-prefix (if (= prefix "type ") "/mimiron fill "
+                                   (str "/mimiron " prefix))
+                room (- 255 (count command-prefix))
+                fits (apply str (repeat room "x"))
+                [state actions] (router/speech router/initial {} (str prefix fits))]]
+    (is (:draft state))
+    (is (= 255 (count (:text (second actions)))))
+    (let [[state actions] (router/speech router/initial {} (str prefix fits "x"))]
+      (is (empty? actions))
+      (is (= "too long" (:notice state)))
+      (is (not (:draft state)))))
+  (let [[state actions] (router/speech router/initial {} (str "type " (apply str (repeat 130 "Æ"))))]
+    (is (empty? actions))
+    (is (= "too long" (:notice state)))))

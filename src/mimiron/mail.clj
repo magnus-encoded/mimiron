@@ -11,7 +11,7 @@
     (let [field (str/lower-case field)
           value (some-> value str/trim)
           value (if (= field "gold")
-                  (some-> value fill/prepare)
+                  (some-> value (str/replace #"(?i)\s+gold$" "") fill/prepare)
                   value)]
       (if (and (seq value) (not (re-find #"[\r\n]" text))
                (or (not= field "gold")

@@ -55,13 +55,15 @@
                       (let [[part tail] (split-with (complement coin?) remaining)
                             coin (first tail) n (number-value part)]
                         (when (and coin n (not (contains? amounts coin))
-                                   (<= 0 n (if (= coin "gold") 214748 99)))
+                                   (<= 0 n cap))
                           (recur (rest tail) (assoc amounts coin n)))))))
         n (when (and plain? (not (some coin? ws))) (number-value ws))]
     (cond
       amounts (let [g (get amounts "gold" 0) s (get amounts "silver" 0)
                     c (get amounts "copper" 0)]
-                (when (<= (+ (* g 10000) (* s 100) c) cap)
-                  (str g " gold " s " silver " c " copper")))
+                (let [total (+ (* g 10000) (* s 100) c)]
+                  (when (<= total cap)
+                    (str (quot total 10000) " gold " (mod (quot total 100) 100)
+                         " silver " (mod total 100) " copper"))))
       n (when (<= 0 n cap) (str n))
       :else text)))

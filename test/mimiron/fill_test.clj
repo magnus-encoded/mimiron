@@ -55,3 +55,12 @@
   (let [[state actions] (router/speech router/initial {} (str "type " (apply str (repeat 130 "Æ"))))]
     (is (empty? actions))
     (is (= "too long" (:notice state)))))
+
+(deftest money-overflow-is-carried
+  (doseq [[said expected] [["150 copper" "0 gold 1 silver 50 copper"]
+                          ["100 silver" "1 gold 0 silver 0 copper"]
+                          ["2 gold 150 silver 250 copper" "3 gold 52 silver 50 copper"]
+                          ["2147483647 copper" "214748 gold 36 silver 47 copper"]]]
+    (is (= expected (fill/prepare said))))
+  (doseq [said ["214749 gold" "2147483647 silver" "214748 gold 3648 copper"]]
+    (is (nil? (fill/prepare said)))))

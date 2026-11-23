@@ -10,6 +10,8 @@
                              ["Mail subject Two gold for you!" "subject Two gold for you!"]
                              ["mail body One more thing: thank you." "body One more thing: thank you."]
                              ["mail gold twenty five" "gold 25"]
+                             ["mail gold 25 gold" "gold 25"]
+                             ["mail gold twenty five gold" "gold 25"]
                              ["mail gold zero" "gold 0"]
                              ["mail gold 214748" "gold 214748"]]]
     (let [line (str "/mimiron mail " expected)

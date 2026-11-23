@@ -315,10 +315,11 @@
                 (session (assoc-in init [:params :options] {:verbs false}) wow other wow))))
 
 (deftest filling-never-logs-the-words
-  (let [secret "private mail subject"
+  (doseq [prefix ["type " "mail recipient " "mail subject " "mail body "]]
+    (let [secret "private mail subject"
         err (java.io.StringWriter.)]
     (with-out-str
       (binding [*err* err]
         (main/run (map #(json/write-value-as-string (assoc % :jsonrpc "2.0"))
-                       [init wow {:id 1 :method "speech" :params {:text (str "type " secret)}}]) {})))
-    (is (not (str/includes? (str err) secret)))))
+                       [init wow {:id 1 :method "speech" :params {:text (str prefix secret)}}]) {})))
+      (is (not (str/includes? (str err) secret))))))

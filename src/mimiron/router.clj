@@ -4,6 +4,7 @@
             [mimiron.auction :as auction]
             [mimiron.bindings :as bindings]
             [mimiron.fill :as fill]
+            [mimiron.mail :as mail]
             [mimiron.roster :as roster]
             [mimiron.sounds :as sounds]))
 
@@ -219,12 +220,17 @@
         {:keys [channel paused] :as state} (-> state (assoc :help false) (dissoc :notice))
         fill (re-matches #"(?is)^\s*type(?:\s+(.*))?$" text)
         words (some-> (second fill) str/trim fill/prepare)
+        mail-fill (mail/draft text)
         said (normalize text)
         ;; Auction phrases count only in auction mode; elsewhere the same words are chat.
         phrase (when (:auction state) (auction/parse said))
         target (whisper-target said names)
         line (fn [] (let [t (str/trim text)] (if (= "yell" channel) (shape t) t)))]
     (cond
+      mail-fill (if (and (not (:draft state)) (:line mail-fill))
+                  [(assoc state :draft true)
+                   [enter {:type "text" :text (:line mail-fill)}]]
+                  [(assoc state :notice "Mail fill refused") []])
       ;; Numeric fills are parsed before drafting; line breaks never submit commands.
       fill (if (and (not (:draft state)) (seq words)
                     (not (re-find #"[\r\n]" text)))

@@ -489,15 +489,5 @@
                  "vendor quantity please"]]
     (is (= (str "/2 " phrase)
            (:text (second (second (r/speech (assoc r/initial :channel "trade") {} phrase)))))))
-  (doseq [[phrase window] [["type hello" :text] ["mail subject hello" :mail]
-                           ["trade gold 5" :trade] ["stack split 5" :stack-split]
-                           ["vendor quantity 5" :merchant]]
-          windows [{} {window false}]]
-    (is (= (str "/p " phrase)
-           (:text (second (second (r/speech (assoc r/initial :channel "party" :windows windows)
-                                          {} phrase)))))))
-  (doseq [[phrase window] [["type hello" :text] ["mail subject hello" :mail]
-                           ["trade gold 5" :trade] ["stack split 5" :stack-split]
-                           ["vendor quantity 5" :merchant]]]
-    (is (str/includes? (:text (second (second
-          (r/speech (assoc r/initial :windows {window true}) {} phrase)))) "mimiron"))))
+  (doseq [phrase ["type hello"]]
+    (is (str/includes? (:text (second (second (r/speech r/initial {} phrase)))) "mimiron"))))

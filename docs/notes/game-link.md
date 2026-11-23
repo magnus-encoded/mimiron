@@ -14,14 +14,15 @@ not a code fork. `draw-strip.lua` sets `link = true` before drawing the fixtures
 `addon/Mimiron/Link.lua` draws 64 cells, each 4×4 physical pixels, from the window's
 top-left corner. A cell carries 3 nibbles (R, G, B = nibble × 17), so it tolerates
 colour drift of ±8. That gives 96 bytes:
-`'M' 0x32 flags session revision situation length payload… checksum`.
+`'M' 0x33 flags session revision situation length payload… checksum`.
 Flags: 1 combat, 2 chat box open, 4 wants a reload, 8 busy, 16 voice chat on, 32 voice via
 Discord, 64 keep push-to-talk for dictation. Payload: `p=Name,Name`, or `k=KEY;p=Name,Name`
 while voice chat is on (`KEY` is WoW's push-to-talk binding; docs/notes/voice-chat-ptt.md).
-Situation (version 0x32, 2026-11-12; 0x31 strips are no longer read): bits 0-1 the group,
+Situation (version 0x33, 2026-11-12; 0x31/0x32 strips are no longer read): bits 0-1 the group,
 0 solo, 1 party (`IsInGroup`), 2 raid (`IsInRaid`), 3 battleground (`IsInInstance` type
 `pvp`, which wins over its raid group; arenas count as a party); bit 2 the auction house is
-open. The bit is set on `AUCTION_HOUSE_SHOW` and cleared on `AUCTION_HOUSE_CLOSED` or a
+open; bits 3–6 report shown mail, trade, stack-split and merchant windows.
+These four bits gate field commands and missing telemetry disables them. The auction bit is set on `AUCTION_HOUSE_SHOW` and cleared on `AUCTION_HOUSE_CLOSED` or a
 loading screen, or'd with `AuctionHouseFrame:IsShown()` as a fallback. Both events are in
 Blizzard's `AuctionHouseDocumentation.lua` (C_AuctionHouse, github.com/Gethe/wow-ui-source);
 `/mimiron probe` shows WoW Forever has `C_AuctionHouse` and the load-on-demand

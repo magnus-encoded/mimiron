@@ -1,5 +1,6 @@
 (ns mimiron.quantity-test
-  (:require [clojure.java.shell :as sh]
+  (:require [mimiron.window-fixture :as windows]
+            [clojure.java.shell :as sh]
             [clojure.string :as str]
             [clojure.test :refer [deftest is]]
             [mimiron.quantity :as quantity]
@@ -12,15 +13,15 @@
                              ["stack split twenty" "stack 20"]
                              ["vendor quantity one hundred and two" "vendor 102"]]]
     (let [line (str "/mimiron quantity " expected)
-          [state actions] (router/speech router/initial {} phrase)]
+          [state actions] (router/speech (windows/open-state router/initial) {} phrase)]
       (is (= {:line line} (quantity/draft phrase)))
       (is (= [{:type "key" :key "slash"} {:type "text" :text (subs line 1)}] actions))
       (is (:draft state))
       (is (empty? (second (router/speech state {} phrase)))))
-    (let [[state _] (router/speech router/initial {} phrase)]
+    (let [[state _] (router/speech (windows/open-state router/initial) {} phrase)]
       (is (= [{:type "key" :key "enter"}]
              (second (router/button state :pad "south" true)))))
-    (let [[state _] (router/speech router/initial {} phrase)
+    (let [[state _] (router/speech (windows/open-state router/initial) {} phrase)
           [cancelled actions] (router/button state :pad "east" true)]
       (is (not (:draft cancelled)))
       (is (not-any? #(= "enter" (:key %)) actions)))))
@@ -39,11 +40,11 @@
 (deftest opening-a-quantity-draft-never-confirms-the-existing-dialog
   (doseq [bound [{"/" "NONE"} {"ENTER" "OPENCHATSLASH"}
                  {"CTRL-ENTER" "OPENCHATSLASH"} {"ESCAPE" "OPENCHATSLASH"}]]
-    (let [[state actions] (router/speech router/initial bound "vendor quantity ten")]
+    (let [[state actions] (router/speech (windows/open-state router/initial) bound "vendor quantity ten")]
       (is (empty? actions))
       (is (not (:draft state)))))
   (is (= {:type "key" :key "j"}
-         (first (second (router/speech router/initial {"J" "OPENCHATSLASH"}
+         (first (second (router/speech (windows/open-state router/initial) {"J" "OPENCHATSLASH"}
                                        "stack split ten"))))))
 
 (deftest quantity-addon-is-loaded-and-has-no-transaction-path

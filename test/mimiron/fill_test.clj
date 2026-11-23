@@ -1,5 +1,6 @@
 (ns mimiron.fill-test
-  (:require [clojure.test :refer [deftest is]]
+  (:require [mimiron.window-fixture :as windows]
+            [clojure.test :refer [deftest is]]
             [mimiron.fill :as fill]
             [mimiron.router :as router]))
 
@@ -26,7 +27,7 @@
 (deftest parsed-fill-still-needs-a
   (doseq [[said expected] [["twenty five" "25"]
                           ["30 silver 25 gold" "25 gold 30 silver 0 copper"]]]
-    (let [[draft actions] (router/speech router/initial {} (str "type " said))]
+    (let [[draft actions] (router/speech (windows/open-state router/initial) {} (str "type " said))]
       (is (= [{:type "key" :key "enter"}
               {:type "text" :text (str "/mimiron fill " expected)}] actions))
       (is (= [{:type "key" :key "enter"}]
@@ -37,7 +38,7 @@
                  "twenty nonsense" "25 gold garbage" "1.5" "-1" "one two" "gold" "one hundred hundred"]]
     (is (= words (fill/prepare words)))
     (is (= (str "/mimiron fill " words)
-           (:text (second (second (router/speech router/initial {} (str "type " words)))))))))
+           (:text (second (second (router/speech (windows/open-state router/initial) {} (str "type " words)))))))))
 
 (deftest fill-command-length-includes-prefix
   (doseq [prefix ["type " "mail subject " "mail body "]
@@ -45,14 +46,14 @@
                                    (str "/mimiron " prefix))
                 room (- 255 (count command-prefix))
                 fits (apply str (repeat room "x"))
-                [state actions] (router/speech router/initial {} (str prefix fits))]]
+                [state actions] (router/speech (windows/open-state router/initial) {} (str prefix fits))]]
     (is (:draft state))
     (is (= 255 (count (:text (second actions)))))
-    (let [[state actions] (router/speech router/initial {} (str prefix fits "x"))]
+    (let [[state actions] (router/speech (windows/open-state router/initial) {} (str prefix fits "x"))]
       (is (empty? actions))
       (is (= "too long" (:notice state)))
       (is (not (:draft state)))))
-  (let [[state actions] (router/speech router/initial {} (str "type " (apply str (repeat 130 "Æ"))))]
+  (let [[state actions] (router/speech (windows/open-state router/initial) {} (str "type " (apply str (repeat 130 "Æ"))))]
     (is (empty? actions))
     (is (= "too long" (:notice state)))))
 

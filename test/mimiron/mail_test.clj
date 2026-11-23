@@ -1,5 +1,6 @@
 (ns mimiron.mail-test
-  (:require [clojure.java.shell :as sh]
+  (:require [mimiron.window-fixture :as windows]
+            [clojure.java.shell :as sh]
             [clojure.string :as str]
             [clojure.test :refer [deftest is]]
             [mimiron.mail :as mail]
@@ -15,7 +16,7 @@
                              ["mail gold zero" "gold 0"]
                              ["mail gold 214748" "gold 214748"]]]
     (let [line (str "/mimiron mail " expected)
-          [state actions] (router/speech router/initial {} phrase)]
+          [state actions] (router/speech (windows/open-state router/initial) {} phrase)]
       (is (= {:line line} (mail/draft phrase)))
       (is (= [{:type "key" :key "enter"} {:type "text" :text line}] actions))
       (is (:draft state))
@@ -40,7 +41,7 @@
 
 (deftest no-mail-send-voice-command
   (is (nil? (mail/draft "mail send")))
-  (is (empty? (second (router/speech router/initial {} "mail send")))))
+  (is (empty? (second (router/speech (windows/open-state router/initial) {} "mail send")))))
 
 (deftest addon-only-fills-and-does-not-send-or-store-content
   (let [lua (slurp "addon/Mimiron/Mail.lua")]

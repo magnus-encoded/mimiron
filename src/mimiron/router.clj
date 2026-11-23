@@ -236,20 +236,18 @@
       (and fill-line (> (alength (.getBytes ^String fill-line "UTF-8")) 255))
       [(assoc state :notice "too long") []]
       (and quantity-fill (:line quantity-fill) (not (:draft state))
-           ;; Window telemetry is optional; when supplied, require a known-open window.
-           (or (not (contains? state :windows))
-               (true? (get (:windows state)
+           ;; Only a decoded, known-open window enables these commands.
+           (true? (get (:windows state)
                            (cond (str/starts-with? said "trade") :trade
                                  (str/starts-with? said "vendor") :merchant
-                                 :else :stack-split))))
+                                 :else :stack-split)))
            quantity-open (not (#{"enter" "escape"} (:key quantity-open))))
       [(assoc state :draft true)
        [quantity-open {:type "text" :text (subs (:line quantity-fill) 1)}]]
       (and (:line mail-fill) (not (:draft state))
-           (or (not (contains? state :windows)) (true? (get-in state [:windows :mail]))))
+           (true? (get-in state [:windows :mail])))
       [(assoc state :draft true) [enter {:type "text" :text (:line mail-fill)}]]
       (and fill (not (:draft state)) (seq words)
-           (or (not (contains? state :windows)) (true? (get-in state [:windows :text])))
            (not (re-find #"[\r\n]" text)))
       [(assoc state :draft true)
        [enter {:type "text" :text (str "/mimiron fill " words)}]]

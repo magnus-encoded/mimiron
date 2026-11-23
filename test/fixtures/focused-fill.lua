@@ -16,23 +16,43 @@ function EnumerateFrames(previous)
     if not previous then return frames[1] end
     for i, frame in ipairs(frames) do if frame == previous then return frames[i + 1] end end
 end
-function hooksecurefunc(name, fn) hooks[name] = fn end
+function hooksecurefunc(object, method, fn)
+    if type(object) == "string" then hooks[object] = method; return end
+    local original = object[method]
+    object[method] = function(self, ...)
+        local result = original(self, ...)
+        fn(self, ...)
+        return result
+    end
+end
+local methods = {}
+function methods:IsObjectType(t) return self.kind == t end
+function methods:GetName() return self.name end
+function methods:HookScript(event, fn)
+    local old = self.scripts[event]
+    self.scripts[event] = function(...)
+        if old then old(...) end
+        fn(...)
+    end
+end
+function methods:HasFocus() return focused == self end
+function methods:IsShown() return self.shown end
+function methods:SetText(text) self.text = text; self.writes = self.writes + 1 end
+function methods:RegisterEvent() end
+function methods:SetScript(event, fn) self.scripts[event] = fn end
+function methods:SetFocus() focus(self) end
+function methods:ClearFocus() if focused == self then focus(nil) end end
 function CreateFrame(kind, name)
-    local box = { scripts = {}, shown = true, writes = 0 }
-    function box:IsObjectType(t) return kind == t end
-    function box:GetName() return name end
-    function box:HookScript(event, fn) self.scripts[event] = fn end
-    function box:HasFocus() return focused == self end
-    function box:IsShown() return self.shown end
-    function box:SetText(text) self.text = text; self.writes = self.writes + 1 end
-    function box:RegisterEvent() end
-    function box:SetScript(event, fn) self.scripts[event] = fn end
+    local box = setmetatable({ kind = kind, name = name, scripts = {}, shown = true, writes = 0 },
+        { __index = methods })
     frames[#frames + 1] = box
     return box
 end
+local originalCreateFrame = CreateFrame
 local subject = CreateFrame("EditBox", "SendMailSubjectEditBox")
 local chat = CreateFrame("EditBox", "ChatFrame1EditBox")
 dofile("addon/Mimiron/Fill.lua")
+assert(CreateFrame == originalCreateFrame, "Blizzard globals must retain identity")
 assert(not MimironFill.focused("secret"))
 focus(chat)
 assert(not MimironFill.focused("chat only"))
@@ -60,7 +80,7 @@ assert(not MimironFill.focused("late chat"))
 local beforeCreation = enumerations
 local dynamic = CreateFrame("EditBox")
 assert(enumerations == beforeCreation, "creation must not enumerate")
-focus(dynamic)
+dynamic:SetFocus()
 focus(chat)
 assert(MimironFill.focused("private words") and dynamic.text == "private words")
 assert(not MimironFill.focused("hello\n/run nope"))
@@ -70,7 +90,7 @@ money.silver = CreateFrame("EditBox", "MoneyInputSilver")
 money.copper = CreateFrame("EditBox", "MoneyInputCopper")
 for _, box in ipairs({money.gold, money.silver, money.copper}) do
     function box:GetParent() return money end
-    focus(box)
+    box:SetFocus()
     focus(chat)
     assert(MimironFill.focused("25 gold 30 silver 0 copper"))
     assert(money.gold.text == "25" and money.silver.text == "30" and money.copper.text == "0")

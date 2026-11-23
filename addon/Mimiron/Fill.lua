@@ -37,13 +37,29 @@ local events = CreateFrame("Frame")
 events:RegisterEvent("PLAYER_LOGIN")
 events:RegisterEvent("ADDON_LOADED")
 events:SetScript("OnEvent", discover)
--- Secure post-hooks receive arguments, not CreateFrame's returned frame.
--- Inspect the returned frame directly, including anonymous EditBoxes.
-local createFrame = CreateFrame
-function CreateFrame(...)
-    local frame = createFrame(...)
-    watch(frame)
-    return frame
+-- Never replace Blizzard globals. Hook shared EditBox methods to discover boxes
+-- lazily, including anonymous load-on-demand boxes, without a creation-time walk.
+local probe = CreateFrame("EditBox")
+local mt = getmetatable(probe)
+local methods = mt and mt.__index
+if type(methods) == "table" and hooksecurefunc then
+    for _, method in ipairs({ "SetScript", "HookScript", "SetFocus", "ClearFocus" }) do
+        if type(methods[method]) == "function" then
+            hooksecurefunc(methods, method, function(box)
+                local known = watched[box]
+                watch(box)
+                -- A first SetFocus may precede discovery. Subsequent transitions
+                -- are handled by the scripts, preserving the original loss time.
+                if not known and method == "SetFocus" and box.HasFocus and box:HasFocus() then
+                    target, targetLostAt, pending, lostAt = nil, nil, nil, nil
+                end
+            end)
+        end
+    end
+end
+-- ChatEdit also exposes the boxes cheaply on clients without shared methods.
+if hooksecurefunc and ChatEdit_SetLastActiveWindow then
+    hooksecurefunc("ChatEdit_SetLastActiveWindow", watch)
 end
 discover()
 
@@ -51,7 +67,8 @@ function MimironFill.focused(words)
     local box = target
     local age = targetLostAt and (GetTime() - targetLostAt)
     if not (box and age and age >= 0 and age <= 30 and not isChat(box)
-            and box:IsShown() and box.SetText)        or type(words) ~= "string" or words == "" or string.find(words, "[\r\n]") then
+            and box:IsShown() and box.SetText)
+        or type(words) ~= "string" or words == "" or string.find(words, "[\r\n]") then
         DEFAULT_CHAT_FRAME:AddMessage("Mimiron: no focused text box here.")
         return false
     end

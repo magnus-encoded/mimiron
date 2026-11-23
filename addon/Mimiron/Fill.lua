@@ -33,8 +33,14 @@ local events = CreateFrame("Frame")
 events:RegisterEvent("PLAYER_LOGIN")
 events:RegisterEvent("ADDON_LOADED")
 events:SetScript("OnEvent", discover)
--- A post-hook can enumerate the newly created frame, including anonymous boxes.
-hooksecurefunc("CreateFrame", discover)
+-- Secure post-hooks receive arguments, not CreateFrame's returned frame.
+-- Inspect the returned frame directly, including anonymous EditBoxes.
+local createFrame = CreateFrame
+function CreateFrame(...)
+    local frame = createFrame(...)
+    watch(frame)
+    return frame
+end
 discover()
 
 function MimironFill.focused(words)

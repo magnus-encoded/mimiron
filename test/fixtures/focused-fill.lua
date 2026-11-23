@@ -1,8 +1,10 @@
 -- Run on the test machine: lua5.1 test/fixtures/focused-fill.lua
 local frames, hooks, messages = {}, {}, {}
+local enumerations = 0
 MimironFill = {}
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, text) messages[#messages + 1] = text end }
 function EnumerateFrames(previous)
+    enumerations = enumerations + 1
     if not previous then return frames[1] end
     for i, frame in ipairs(frames) do if frame == previous then return frames[i + 1] end end
 end
@@ -29,7 +31,10 @@ local chat = CreateFrame("EditBox", "ChatFrame1EditBox")
 chat.scripts.OnEditFocusGained(chat)
 assert(MimironFill.focused("hello") and subject.text == "hello" and subject.writes == 1)
 assert(chat.writes == 0)
+local beforeCreation = enumerations
 local dynamic = CreateFrame("EditBox")
+assert(enumerations == beforeCreation, "creation must not enumerate existing frames")
+assert(dynamic.scripts.OnEditFocusGained, "anonymous boxes must be watched")
 dynamic.scripts.OnEditFocusGained(dynamic)
 assert(MimironFill.focused("private words") and dynamic.text == "private words")
 dynamic.shown = false

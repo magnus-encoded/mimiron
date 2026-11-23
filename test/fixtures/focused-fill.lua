@@ -1,9 +1,13 @@
--- Run on the test machine: lua5.1 test/fixtures/focused-fill.lua
+-- Run only on the test machine.
 local frames, hooks, messages = {}, {}, {}
-local enumerations = 0
+local enumerations, now = 0, 100
 local focused
+function GetTime() return now end
 local function focus(box)
+    local old = focused
     focused = box
+    if old and old.scripts.OnEditFocusLost then old.scripts.OnEditFocusLost(old) end
+    if box and box.scripts.OnEditFocusGained then box.scripts.OnEditFocusGained(box) end
 end
 MimironFill = {}
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, text) messages[#messages + 1] = text end }
@@ -24,41 +28,42 @@ function CreateFrame(kind, name)
     function box:RegisterEvent() end
     function box:SetScript(event, fn) self.scripts[event] = fn end
     frames[#frames + 1] = box
-    if hooks.CreateFrame then hooks.CreateFrame() end
     return box
 end
 local subject = CreateFrame("EditBox", "SendMailSubjectEditBox")
+local chat = CreateFrame("EditBox", "ChatFrame1EditBox")
 dofile("addon/Mimiron/Fill.lua")
 assert(not MimironFill.focused("secret"))
-focus(subject)
-local chat = CreateFrame("EditBox", "ChatFrame1EditBox")
 focus(chat)
-assert(not MimironFill.focused("chat owns focus"))
+assert(not MimironFill.focused("chat only"))
 focus(subject)
-assert(MimironFill.focused("hello") and subject.text == "hello" and subject.writes == 1)
+assert(not MimironFill.focused("before chat"))
+focus(chat)
+assert(not subject:HasFocus())
+assert(MimironFill.focused("hello") and subject.text == "hello")
 assert(chat.writes == 0)
+now = 130
+assert(MimironFill.focused("at boundary"))
+now = 130.01
+assert(not MimironFill.focused("expired"))
+assert(subject.text == "at boundary")
+focus(subject)
+focus(chat)
+subject.shown = false
+assert(not MimironFill.focused("hidden"))
+subject.shown = true
+focus(subject)
+focus(nil)
+now = now + 31
+focus(chat)
+assert(not MimironFill.focused("late chat"))
 local beforeCreation = enumerations
 local dynamic = CreateFrame("EditBox")
-assert(enumerations == beforeCreation, "creation must not enumerate existing frames")
-
+assert(enumerations == beforeCreation, "creation must not enumerate")
 focus(dynamic)
+focus(chat)
 assert(MimironFill.focused("private words") and dynamic.text == "private words")
-dynamic.shown = false
-assert(not MimironFill.focused("hidden"))
-assert(subject.writes == 1)
-dynamic.shown = true
-focus(nil)
-assert(not MimironFill.focused("lost focus"))
-assert(dynamic.text == "private words")
-focus(subject)
-assert(MimironFill.focused("new target"))
-assert(subject.text == "new target" and dynamic.text == "private words")
-focus(dynamic)
 assert(not MimironFill.focused("hello\n/run nope"))
-for _, message in ipairs(messages) do
-    assert(message == "Mimiron: text box filled." or message == "Mimiron: no focused text box here.")
-end
-print("ok focused fill")
 local money = CreateFrame("Frame", "MoneyInput")
 money.gold = CreateFrame("EditBox", "MoneyInputGold")
 money.silver = CreateFrame("EditBox", "MoneyInputSilver")
@@ -66,9 +71,15 @@ money.copper = CreateFrame("EditBox", "MoneyInputCopper")
 for _, box in ipairs({money.gold, money.silver, money.copper}) do
     function box:GetParent() return money end
     focus(box)
+    focus(chat)
     assert(MimironFill.focused("25 gold 30 silver 0 copper"))
     assert(money.gold.text == "25" and money.silver.text == "30" and money.copper.text == "0")
 end
 focus(subject)
+focus(chat)
 assert(not MimironFill.focused("25 gold 30 silver 0 copper"))
-assert(subject.writes == 2)
+for _, message in ipairs(messages) do
+    assert(message == "Mimiron: text box filled." or message == "Mimiron: no focused text box here."
+        or message == "Mimiron: no focused money box here.")
+end
+print("ok focused fill")

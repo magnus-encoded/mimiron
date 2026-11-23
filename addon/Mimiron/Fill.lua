@@ -1,5 +1,6 @@
 -- One A-confirmed /mimiron fill writes one field. No submit, click or content logging.
--- Track boxes, never contents; resolve actual focus at fill time.
+-- Track boxes and focus times only, never contents. Chat owns focus at fill time.
+local pending, lostAt, target, targetLostAt
 local watched = setmetatable({}, { __mode = "k" })
 
 local function isChat(box)
@@ -11,6 +12,17 @@ end
 local function watch(box)
     if not (box and box.IsObjectType and box:IsObjectType("EditBox")) or watched[box] then return end
     watched[box] = true
+    box:HookScript("OnEditFocusGained", function(self)
+        if isChat(self) then
+            target, targetLostAt = pending, lostAt
+            pending, lostAt = nil, nil
+        else
+            target, targetLostAt, pending, lostAt = nil, nil, nil, nil
+        end
+    end)
+    box:HookScript("OnEditFocusLost", function(self)
+        if not isChat(self) then pending, lostAt = self, GetTime() end
+    end)
 end
 
 local function discover()
@@ -36,15 +48,10 @@ end
 discover()
 
 function MimironFill.focused(words)
-    local box
-    for candidate in pairs(watched) do
-        if not isChat(candidate) and candidate.HasFocus and candidate:HasFocus() then
-            box = candidate
-            break
-        end
-    end
-    if not (box and not isChat(box) and box.HasFocus and box:HasFocus() and box:IsShown() and box.SetText)
-        or type(words) ~= "string" or words == "" or string.find(words, "[\r\n]") then
+    local box = target
+    local age = targetLostAt and (GetTime() - targetLostAt)
+    if not (box and age and age >= 0 and age <= 30 and not isChat(box)
+            and box:IsShown() and box.SetText)        or type(words) ~= "string" or words == "" or string.find(words, "[\r\n]") then
         DEFAULT_CHAT_FRAME:AddMessage("Mimiron: no focused text box here.")
         return false
     end

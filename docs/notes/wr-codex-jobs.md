@@ -28,3 +28,6 @@ Afterwards, merge the slot branch into main from the main checkout.
   A Sonnet agent or script then runs the tests on the cachyos machine (docs/notes/deploy.md).
 - No new game input without an owner ruling. Message content is never logged.
 - Don't push. Don't touch ~/.config/tehuti.
+- You can't run tests, so for every var or constant you change, grep test/ for it and update those assertions.
+- A change the task didn't ask for goes in its own commit and is named in your summary.
+- Tehuti protocol docs: read them from the release tag (`git show vX.Y.Z:docs/protocol/README.md`), not the checkout's main.

@@ -1,0 +1,65 @@
+(ns mimiron.fill
+  "Strict numeric voice fills. Invalid numeric phrases never become game input."
+  (:require [clojure.string :as str]))
+
+(def ^:private small
+  (zipmap (str/split "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen" #" ") (range)))
+(def ^:private tens
+  (zipmap (str/split "twenty thirty forty fifty sixty seventy eighty ninety" #" ") (range 20 100 10)))
+(def ^:private cap 2147483647)
+
+(defn- atom-number [s]
+  (or (small s) (tens s)
+      (when (and s (re-matches #"\d{1,10}" s)) (parse-long s))))
+
+(defn- under-hundred [ws]
+  (case (count ws)
+    1 (let [n (atom-number (first ws))] (when (and n (< n 100)) n))
+    2 (let [[a b] ws n (atom-number b)]
+        (when (and (tens a) n (< 0 n 10)) (+ (tens a) n)))
+    nil))
+
+(defn- group-number [ws]
+  (let [[a b & more] ws]
+    (if (= b "hundred")
+      (let [n (if (= a "a") 1 (atom-number a))
+            had-and? (= "and" (first more))
+            more (if had-and? (rest more) more)
+            tail (if (seq more) (under-hundred more) 0)]
+        (when (and n (< 0 n 10) (some? tail) (or (not had-and?) (seq more))) (+ (* n 100) tail)))
+      (or (under-hundred ws)
+          (when (= 1 (count ws)) (atom-number a))))))
+
+(defn- number-value [ws]
+  (let [[before after] (split-with #(not= "thousand" %) ws)
+        n (group-number before)]
+    (if (seq after)
+      (let [tail (rest after)
+            had-and? (= "and" (first tail))
+            tail (if had-and? (rest tail) tail)
+            m (if (seq tail) (group-number tail) 0)]
+        (when (and n (< 0 n 1000) m (< m 1000) (or (not had-and?) (seq tail))) (+ (* n 1000) m)))
+      n)))
+
+(defn prepare
+  "Return canonical numbers/money, verbatim ordinary text, or nil on numeric refusal."
+  [text]
+  (let [ws (str/split (str/lower-case (str/trim text)) #"[\s-]+")
+        coin? #{"gold" "silver" "copper"}
+        numeric? (or (atom-number (first ws)) (#{"a" "hundred" "thousand" "and"} (first ws))
+                     (some coin? ws) (re-find #"^[+\-\d]" text))]
+    (if-not numeric? text
+      (when-not (re-find #"[^a-z0-9\s-]" (str/lower-case text))
+        (if (some coin? ws)
+          (loop [remaining ws amounts {}]
+            (if (empty? remaining)
+              (let [g (get amounts "gold" 0) s (get amounts "silver" 0)
+                    c (get amounts "copper" 0)]
+                (when (<= (+ (* g 10000) (* s 100) c) cap)
+                  (str g " gold " s " silver " c " copper")))
+              (let [[part tail] (split-with (complement coin?) remaining)
+                    coin (first tail) n (number-value part)]
+                (when (and coin n (not (contains? amounts coin))
+                           (<= 0 n (if (= coin "gold") 214748 99)))
+                  (recur (rest tail) (assoc amounts coin n))))))
+          (let [n (number-value ws)] (when (and n (<= 0 n cap)) (str n))))))))

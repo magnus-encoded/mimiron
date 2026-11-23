@@ -3,6 +3,7 @@
   (:require [clojure.string :as str]
             [mimiron.auction :as auction]
             [mimiron.bindings :as bindings]
+            [mimiron.fill :as fill]
             [mimiron.roster :as roster]
             [mimiron.sounds :as sounds]))
 
@@ -217,19 +218,19 @@
   (let [;; Help shows until the next utterance, whatever it is.
         {:keys [channel paused] :as state} (-> state (assoc :help false) (dissoc :notice))
         fill (re-matches #"(?is)^\s*type(?:\s+(.*))?$" text)
-        words (some-> (second fill) str/trim)
+        words (some-> (second fill) str/trim fill/prepare)
         said (normalize text)
         ;; Auction phrases count only in auction mode; elsewhere the same words are chat.
         phrase (when (:auction state) (auction/parse said))
         target (whisper-target said names)
         line (fn [] (let [t (str/trim text)] (if (= "yell" channel) (shape t) t)))]
     (cond
-      ;; Preserve dictation verbatim; a line break must never submit another command.
+      ;; Numeric fills are parsed before drafting; line breaks never submit commands.
       fill (if (and (not (:draft state)) (seq words)
                     (not (re-find #"[\r\n]" text)))
              [(assoc state :draft true)
               [enter {:type "text" :text (str "/mimiron fill " words)}]]
-             [state []])
+             [(assoc state :notice "Fill refused") []])
       (language-phrases said)
       [(if channel
          (-> state

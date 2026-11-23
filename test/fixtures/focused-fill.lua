@@ -41,3 +41,16 @@ for _, message in ipairs(messages) do
     assert(message == "Mimiron: text box filled." or message == "Mimiron: no focused text box here.")
 end
 print("ok focused fill")
+local money = CreateFrame("Frame", "MoneyInput")
+money.gold = CreateFrame("EditBox", "MoneyInputGold")
+money.silver = CreateFrame("EditBox", "MoneyInputSilver")
+money.copper = CreateFrame("EditBox", "MoneyInputCopper")
+for _, box in ipairs({money.gold, money.silver, money.copper}) do
+    function box:GetParent() return money end
+    box.scripts.OnEditFocusGained(box)
+    assert(MimironFill.focused("25 gold 30 silver 0 copper"))
+    assert(money.gold.text == "25" and money.silver.text == "30" and money.copper.text == "0")
+end
+subject.scripts.OnEditFocusGained(subject)
+assert(not MimironFill.focused("25 gold 30 silver 0 copper"))
+assert(subject.writes == 1)

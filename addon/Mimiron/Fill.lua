@@ -44,7 +44,25 @@ function MimironFill.focused(words)
         DEFAULT_CHAT_FRAME:AddMessage("Mimiron: no focused text box here.")
         return false
     end
-    box:SetText(words)
+    local gold, silver, copper = string.match(words, "^(%d+) gold (%d+) silver (%d+) copper$")
+    if gold then
+        local parent = box.GetParent and box:GetParent()
+        local name = parent and parent.GetName and parent:GetName()
+        local g = parent and (parent.gold or (name and _G[name .. "Gold"]))
+        local s = parent and (parent.silver or (name and _G[name .. "Silver"]))
+        local c = parent and (parent.copper or (name and _G[name .. "Copper"]))
+        -- Only the three parts of the focused money field may be filled.
+        if not (g and s and c and (box == g or box == s or box == c)
+                and g.SetText and s.SetText and c.SetText) then
+            DEFAULT_CHAT_FRAME:AddMessage("Mimiron: no focused money box here.")
+            return false
+        end
+        g:SetText(gold)
+        s:SetText(silver)
+        c:SetText(copper)
+    else
+        box:SetText(words)
+    end
     DEFAULT_CHAT_FRAME:AddMessage("Mimiron: text box filled.")
     return true
 end

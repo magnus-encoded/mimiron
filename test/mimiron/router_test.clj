@@ -462,3 +462,20 @@
     (let [[after actions] (r/speech (assoc r/initial :channel "party") {} phrase)]
       (is (= "party" (:channel after)) phrase)
       (is (= (str "/p " phrase) (:text (second actions))) phrase))))
+
+(deftest type-drafts-verbatim-and-one-a-sends-once
+  (doseq [state [r/initial (assoc r/initial :channel "guild")
+                 (assoc r/initial :auction true)]
+          words ["hello" "Hello, Ægir!" "/run harmless text"]]
+    (let [[draft actions] (r/speech state {} (str "type " words))
+          [sent send] (r/button draft :pad "south" true)]
+      (is (= [{:type "key" :key "enter"}
+              {:type "text" :text (str "/mimiron fill " words)}] actions))
+      (is (= [{:type "key" :key "enter"}] send))
+      (is (= [] (second (r/button sent :pad "south" false))))
+      (is (= [] (second (r/button sent :pad "south" true))))
+      (is (= [] (second (r/speech draft {} "type replacement"))))
+      (is (false? (:draft (first (r/button draft :pad "east" true)))))
+      (is (not-any? #(= words %) (vals draft)))))
+  (doseq [said ["type" "type   " "type hello\n/run nope" "type hello\rthere"]]
+    (is (= [] (second (r/speech r/initial {} said))))))

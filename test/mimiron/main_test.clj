@@ -333,3 +333,9 @@
               ["chat with say" "chat with party" "chat with guild" "chat with raid"
                "whisper" "chat with reply" "chat in english" "chat in norwegian"
                "stop chat" "switch channel"])))
+
+(deftest command-hints-never-prime-bare-type
+  (is (not-any? #{"type"} (get-in main/verb-registration [:verbs 0 :hints])))
+  (doseq [channel [nil "say" "guild" "party"]]
+    (is (not-any? #{"type"}
+                  (main/hotwords {:game true :state {:channel channel}})))))

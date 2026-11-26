@@ -50,7 +50,7 @@
 (deftest chat-dictation-refuses-unexpected-scripts
   (doseq [state [(say r/initial "chat with party")
                  (say r/initial "chat with party" "hello")]
-          text ["안녕하세요" "你好" "hello 世界" "hello Ж" "hello 😀"]]
+          text ["안녕하세요" "你好" "hello 世界" "hello Ж" "hello 😀" "😀"]]
     (let [result (atom nil)
           err (java.io.StringWriter.)
           out (with-out-str
@@ -63,7 +63,7 @@
       (is (= "" out (str err))))))
 
 (deftest chat-dictation-allows-latin-and-common-punctuation
-  (doseq [text ["æøåÆØÅ, nå går vi!" "café" "À bientôt, señor!"
+  (doseq [text ["æøå" "æøåÆØÅ, nå går vi!" "café" "À bientôt, señor!"
                 "Let's go — 2 + 2 = 4... (ok?)"]
           state [(say r/initial "chat with party")
                  (say r/initial "chat with party" "hello")]]

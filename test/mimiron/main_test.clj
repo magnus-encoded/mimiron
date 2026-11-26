@@ -328,7 +328,7 @@
 (deftest verb-hints-fit-tehutis-wire-contract
   (doseq [verb (:verbs main/verb-registration)]
     (is (<= (count (:hints verb)) 16))
-    (is (every? #(not (str/includes? % (str (char 0)))) (:hints verb)))
+    (is (every? #(not (str/includes? % (str (char 0)))) (:hints verb))))
   (is (every? (set (get-in main/verb-registration [:verbs 0 :hints]))
               ["chat with say" "chat with party" "chat with guild" "chat with raid"
                "whisper" "chat with reply" "chat in english" "chat in norwegian"

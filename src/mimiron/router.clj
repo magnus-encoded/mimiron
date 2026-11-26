@@ -222,7 +222,8 @@
         ;; Match punctuation around the prefix without rewriting field contents.
         ;; A channel command after "type" wins over filling a field. Restrict
         ;; the recogniser's extra "type" repair to that channel slot only.
-        raw-fill (re-matches #"(?is)^[\s\p{P}]*type(?:[\s\p{P}]+(.*))?$" text)
+        ;; Prefix punctuation ends at whitespace; punctuation after it is payload.
+        raw-fill (re-matches #"(?is)^[\s\p{P}]*type(?:\p{P}*\s+(.*))?$" text)
         fill-command (some-> (second raw-fill) normalize
                              (str/replace #"^(chat (?:with|to|in) )type " "$1"))
         channel-command? (and raw-fill (seq fill-command) (or (chosen-channel fill-command)

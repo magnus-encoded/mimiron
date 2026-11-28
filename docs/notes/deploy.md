@@ -49,62 +49,11 @@ gh run download <id> -n mimiron -D <scratch>/ci-<id>
 run `clojure -M:test && ./build-native` there, then `scp cachyos:mimiron-build/mimiron <scratch>/`. Not used yet: check
 the toolchain exists on the host before relying on it.
 
-## 2. Install the plugin binary
-
-Tehuti launches `~/.config/tehuti/plugins/mimiron` (manifest `mimiron.json` next to it; it rarely
-changes, and seshat owns the rest of `~/.config/tehuti`, so touch only the binary).
+## 2–4. Install both, restart only Mimiron, and verify
 
 ```sh
-P=~/.config/tehuti/plugins
-diff <scratch>/ci-<id>/mimiron.json $P/mimiron.json   # artifact ships the manifest; if it differs, send it to seshat
-cp -p $P/mimiron $P/mimiron.bak-pre-<sha>
-install -m 755 <scratch>/ci-<id>/mimiron $P/mimiron
+./scripts/deploy.sh <scratch>/ci-<id>
 ```
-
-## 3. Restart only the plugin
-
-```sh
-pgrep -ax mimiron                  # use -x: `pgrep -f` also matches your own shell
-ps -o pid,ppid,args -p <pid>       # ppid must be the tehuti pid (`pgrep -ax tehuti`)
-[ "$(cat /proc/<pid>/comm)" = mimiron ] && kill <pid>
-                                   # NEVER the tehuti pid (/home/magnus/.local/lib/tehuti/tehuti):
-                                   # killing it drops the player into Plasma and a long queue
-```
-
-Tehuti restarts it within about 100 ms if WoW has focus (log: `plugin restart scheduled ... reason="plugin
-stdout closed"`, then `restart backoff`), otherwise on the next WoW focus. Confirm:
-
-```sh
-pgrep -ax mimiron                                          # new pid, ppid = tehuti
-cmp /proc/<newpid>/exe ~/.config/tehuti/plugins/mimiron    # runs the new binary
-L=$(grep -an 'plugin restart backoff' ~/.local/state/tehuti/session.log | tail -1 | cut -d: -f1)
-tail -n +$L ~/.local/state/tehuti/session.log | grep -av delivered | grep -aiE 'plugin|focus|error'
-```
-
-Verify the new plugin started: there must be a mimiron pid whose start time is after the install
-(`ps -o pid,lstart -p <newpid>` against the `install` time). If no pid appears because WoW isn't focused,
-report "unverified: starts on next WoW focus" instead of claiming success.
-
-Read lines in file order (stderr lines such as `mimiron: error ...` have no timestamp, so don't filter
-by time). Read only status, focus and error-class lines; never message content.
-
-## 4. Add-on files
-
-Installed add-on: `~/Games/battlenet/drive_c/World of Warcraft/_forever_/Interface/AddOns/Mimiron`.
-
-```sh
-D="$HOME/Games/battlenet/drive_c/World of Warcraft/_forever_/Interface/AddOns/Mimiron"
-git diff --quiet main -- addon || echo "working tree add-on differs from main: stop"   # you copy from the working tree
-diff -rq addon/Mimiron "$D"
-B=~/.local/share/mimiron-backups/addon-pre-<sha>; mkdir -p $B && cp -p "$D"/* $B/
-cp addon/Mimiron/*.lua addon/Mimiron/*.toc "$D"/
-```
-
-Copy only. Never touch `WTF/` or SavedVariables. The player runs `/reload` in game.
-
-If the strip format changed (version byte in `addon/Mimiron/Link.lua` vs `src/mimiron/link.clj`), the old
-add-on and new plugin can't read each other: install the binary and copy the add-on back to back before
-the restart in step 3, and tell the player the link stays down until their `/reload`.
 
 ## Tehuti updates (the owner restarts)
 

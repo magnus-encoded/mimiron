@@ -12,7 +12,7 @@ Source: montu (war-room-6d), 2026-11-12. Background: war-room repo `docs/adr/000
 Two fixed worktrees, one per job slot. The owner's job rules match the exact path and sandbox:
 - `/home/magnus/Projects/mimiron-codex` (branch `codex/lane-1`)
 - `/home/magnus/Projects/mimiron-codex-2` (branch `codex/lane-2`)
-Before a job, reset the slot's branch to current main (`git -C <slot> checkout -B codex/lane-N main`). Main carries the docs, so the lane needs no copies of them; move any untracked leftovers to ~/.local/share/mimiron-backups first.
+Before a job, run `scripts/lane-ci.sh reset <lane-dir>`; it refuses tracked changes and resets the lane's own branch to main. Move untracked leftovers to ~/.local/share/mimiron-backups first.
 Afterwards, merge the slot branch into main from the main checkout.
 
 ## Raise, withdraw, read
@@ -25,7 +25,9 @@ Afterwards, merge the slot branch into main from the main checkout.
 ## Every task prompt must say
 - Read AGENTS.md, docs/notes/fair-play.md and docs/notes/privacy-audit.md first.
 - Don't build or run tests: this machine runs WoW. Write the code and tests, commit on the slot branch, and stop.
-  A Sonnet agent or script then runs the tests on the cachyos machine (docs/notes/deploy.md).
+  A supervising agent afterwards runs `scripts/lane-ci.sh test <lane-dir> <N>`: it snapshots HEAD without docs/, AGENTS.md or GLOSSARY.md using a temporary index.
+  It tests on cachyos when reachable, then force-pushes lane-N-ci and watches the exact commit’s CI run (discovery retries for 60 s).
+  GREEN means CI passed; RED exits 1 and saves timestamp-free FAIL blocks to `<lane-dir>/.ci-fail.txt`; cachyos failures stop before pushing.
 - No new game input without an owner ruling. Message content is never logged.
 - Don't push. Don't touch ~/.config/tehuti.
 - You can't run tests, so for every var or constant you change, grep test/ for it and update those assertions.

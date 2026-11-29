@@ -18,20 +18,15 @@ if ! cmp -s -- "$artifact/mimiron.json" "$plugins/mimiron.json"; then
     echo 'manifest differs: send it to seshat before deploying' >&2
     exit 1
 fi
-[[ -f "$artifact/mimiron" && -f "$plugins/mimiron" && -d "$addon" ]]
+if [[ ! -f "$artifact/mimiron" || ! -f "$plugins/mimiron" || ! -d "$addon" ]]; then
+    echo 'missing artifact binary, installed binary or installed add-on directory: stop' >&2
+    exit 1
+fi
 if ! git diff --quiet main -- addon ||
    [[ -n $(git ls-files --others --exclude-standard -- addon) ]]; then
     echo 'working tree add-on differs from main: stop' >&2
     exit 1
 fi
-# Refuse to overwrite an earlier rollback copy for this main commit.
-binary_backup="$plugins/mimiron.bak-pre-$sha"
-addon_backup="$backups/addon-pre-$sha"
-if [[ -e "$binary_backup" || -e "$addon_backup" ]]; then
-    echo "backup already exists for $sha: stop" >&2
-    exit 1
-fi
-
 # Check both comm fields and the actual parent relationship, never a command line.
 is_plugin() {
     local pid=$1 parent
@@ -40,16 +35,30 @@ is_plugin() {
     [[ -r /proc/$parent/comm && $(cat "/proc/$parent/comm") == tehuti ]]
 }
 
-cp -p -- "$plugins/mimiron" "$binary_backup"
 mkdir -p -- "$backups"
+backup_dir=$(mktemp -d -- "$backups/deploy-$sha-$(date -u +%Y%m%dT%H%M%S%N)-XXXXXX")
+binary_backup="$backup_dir/mimiron"
+addon_backup="$backup_dir/addon"
+cp -p -- "$plugins/mimiron" "$binary_backup"
 mkdir -- "$addon_backup"
 cp -p -- "$addon"/* "$addon_backup/"
+# Arm recovery only after both rollback copies are complete, before any install.
+restore_on_error() {
+    local status=$?
+    trap - ERR
+    echo 'deployment failed; restore both files with:' >&2
+    printf 'install -m 755 -- %q %q\n' "$binary_backup" "$plugins/mimiron" >&2
+    printf 'cp -p -- %q/* %q/\n' "$addon_backup" "$addon" >&2
+    echo 'Then restart only Mimiron (verify its tehuti parent); the player runs /reload.' >&2
+    exit "$status"
+}
+trap restore_on_error ERR
 install -m 755 -- "$artifact/mimiron" "$plugins/mimiron"
 cp -- addon/Mimiron/*.lua addon/Mimiron/*.toc "$addon/"
 
 # A verified replacement must have started after both installs.
 ticks=$(getconf CLK_TCK)
-installed_at=$(awk -v ticks="$ticks" '{printf "%.0f", $1 * ticks}' /proc/uptime)
+installed_at=$(awk -v ticks="$ticks" '{printf "%.0f", int($1 * ticks)}' /proc/uptime)
 for proc in /proc/[0-9]*; do
     pid=${proc##*/}
     if is_plugin "$pid"; then
@@ -73,8 +82,10 @@ for proc in /proc/[0-9]*; do
     fi
 done
 if "$verified"; then
-    echo RUNS_NEW
+    outcome=RUNS_NEW
+    echo "$outcome"
 else
+    outcome=unverified
     echo 'unverified: starts on next WoW focus'
 fi
-printf '%s\n' "$sha" >> "$backups/deployed.log"
+printf '%s\t%s\t%s\n' "$sha" "$outcome" "$artifact" >> "$backups/deployed.log"

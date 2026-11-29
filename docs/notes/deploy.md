@@ -51,6 +51,16 @@ the toolchain exists on the host before relying on it.
 
 ## 2–4. Install both, restart only Mimiron, and verify
 
+- NEVER kill the tehuti pid; it drops the player into Plasma. Restart only Mimiron.
+- Never touch `WTF/` or SavedVariables. The player runs `/reload` in game.
+- If the strip format changed, the link stays down until the player's `/reload`.
+- Log checks read only status, focus and error lines, never message content.
+- After a partial failure, use the restore commands printed by the script to restore both
+  the binary and add-on from `~/.local/share/mimiron-backups/`. Restart only Mimiron
+  (check its comm is `mimiron` and its parent's comm is `tehuti` before signalling),
+  then have the player `/reload`. Fix the cause before rerunning the script; each run
+  keeps unique backups, so a retry cannot overwrite the earlier rollback copy.
+
 ```sh
 ./scripts/deploy.sh <scratch>/ci-<id>
 ```

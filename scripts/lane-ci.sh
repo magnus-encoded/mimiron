@@ -34,13 +34,17 @@ case "$command" in
             exit 1
         fi
         tree=$(git write-tree)
-        commit=$(git -c core.hooksPath=/dev/null commit-tree "$tree" -p "$head" <<'MESSAGE'
+        commit=$(git -c core.hooksPath=/dev/null commit-tree "$tree" <<'MESSAGE'
 Lane CI code-only snapshot
 
 Co-Authored-By: Codex <noreply@openai.com>
 MESSAGE
         )
         unset GIT_INDEX_FILE
+        if [[ $(git rev-list --parents -n1 "$commit") != "$commit" ]]; then
+            echo 'Code-only commit unexpectedly has a parent' >&2
+            exit 2
+        fi
         if ssh -o BatchMode=yes -o ConnectTimeout=5 cachyos true; then
             git archive "$commit" | ssh cachyos "set -eu; mkdir -p ~/mimiron-lane-$number; cd ~/mimiron-lane-$number; tar -xf -; clojure -M:test"
         else
@@ -54,6 +58,9 @@ MESSAGE
                 --json databaseId,headSha --jq ".[] | select(.headSha == \"$commit\") | .databaseId" ); then
                 run=${run%%$'\n'*}
                 [[ -z "$run" ]] || break
+            else
+                echo 'CI discovery error: gh run list failed' >&2
+                exit 2
             fi
             if (( SECONDS >= deadline )); then
                 echo "No CI run found for $commit within 60 s" >&2
@@ -64,7 +71,18 @@ MESSAGE
         if gh run watch "$run" --exit-status; then
             echo GREEN
         else
-            gh run view "$run" --log-failed > "$scratch/failed.log"
+            if ! conclusion=$(gh run view "$run" --json conclusion --jq '.conclusion'); then
+                echo 'CI watch error: could not read run conclusion' >&2
+                exit 2
+            fi
+            if [[ "$conclusion" != failure ]]; then
+                echo "CI watch error: run conclusion is $conclusion" >&2
+                exit 2
+            fi
+            if ! gh run view "$run" --log-failed > "$scratch/failed.log"; then
+                echo 'Could not read failed CI logs' >&2
+                exit 2
+            fi
             # gh prefixes each line with job, step and an ISO timestamp.
             sed -E 's/^.*[0-9]{4}-[0-9]{2}-[0-9]{2}T[^[:space:]]+[[:space:]]*//' \
                 "$scratch/failed.log" > "$scratch/untimed.log"

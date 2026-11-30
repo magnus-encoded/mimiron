@@ -26,7 +26,7 @@ Afterwards, merge the slot branch into main from the main checkout.
 - Read AGENTS.md, docs/notes/fair-play.md and docs/notes/privacy-audit.md first.
 - Don't build or run tests: this machine runs WoW. Write the code and tests, commit on the slot branch, and stop.
   A supervising agent afterwards runs `scripts/lane-ci.sh test <lane-dir> <N>`: it snapshots HEAD without docs/, AGENTS.md or GLOSSARY.md using a temporary index.
-  It tests on cachyos when reachable, then force-pushes lane-N-ci and watches the exact commit’s CI run (discovery retries for 60 s).
+  It tests on cachyos when reachable (see `docs/notes/deploy.md`), then force-pushes lane-N-ci and watches the exact commit’s CI run (discovery retries for 60 s).
   GREEN means CI passed; RED exits 1 and saves timestamp-free FAIL blocks to `<lane-dir>/.ci-fail.txt`; cachyos failures stop before pushing.
 - No new game input without an owner ruling. Message content is never logged.
 - Don't push. Don't touch ~/.config/tehuti.

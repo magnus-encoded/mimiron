@@ -65,6 +65,8 @@ the toolchain exists on the host before relying on it.
 ./scripts/deploy.sh <scratch>/ci-<id>
 ```
 
+`./scripts/deploy.sh --dry-run <ci-artifact-dir>` runs every refusal check and prints planned backups, installs, copies and verified plugin PID kills without changing anything.
+
 ## Tehuti updates (the owner restarts)
 
 - Test releases (most new protocol features) need `TEHUTI_CHANNEL=prerelease tehuti-update`. Plain

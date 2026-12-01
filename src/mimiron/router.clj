@@ -340,9 +340,8 @@
   []
   (concat
    (for [[phrase action] voice-action-bindings]
-     ["voice" phrase (if (= action "MIMIRON_HELP")
-                       "Toggle help (bind Mimiron help in Key Bindings first)"
-                       (str "Press your " action " binding; blocked while drafting"))])
+     ;; The effect is the binding action's name; mimiron.help words it for the panel.
+     ["voice" phrase action])
    (for [channel channels] ["channels" (str "chat with " channel) (str "Choose " channel " chat")])
    [["channels" "whisper <name>" "Choose a known player for whispering"]]
    (for [[phrases effect] [[switch-phrases "Choose channel with D-pad"]

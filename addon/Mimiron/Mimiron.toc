@@ -13,4 +13,3 @@ Quantity.lua
 
 Help.lua
 HelpPanel.lua
-Bindings.xml

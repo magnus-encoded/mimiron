@@ -60,7 +60,8 @@
 (def voice-action-bindings
   "Phrase to the WoW binding action it presses, one key each. Panel actions are from WoW Forever's
   Bindings_Camelot.xml (wow-ui-source, branch forever); their default keys are in bindings.clj."
-  {"screenshot" "SCREENSHOT" "take a screenshot" "SCREENSHOT"
+  {"mimiron help" "MIMIRON_HELP" "mimiron hjelp" "MIMIRON_HELP"
+   "screenshot" "SCREENSHOT" "take a screenshot" "SCREENSHOT"
    "take screenshot" "SCREENSHOT"
    "open spells" "TOGGLESPELLBOOK" "open spell book" "TOGGLESPELLBOOK"
    "open spellbook" "TOGGLESPELLBOOK"
@@ -329,6 +330,42 @@
   (let [i (.indexOf ^java.util.List channels channel)]
     (channels (mod (+ i delta) (count channels)))))
 
+(def pad-bindings
+  {"switching" (array-map "dpad_up" "Previous channel" "dpad_down" "Next channel"
+                          "east" "Finish choosing channel" "start" "Finish choosing channel")
+   "draft" (array-map "south" "Send draft" "east" "Cancel draft")})
+
+(defn help-rows
+  "Static vocabulary only; no player names, field values or message content."
+  []
+  (concat
+   (for [[phrase action] voice-action-bindings]
+     ;; The effect is the binding action's name; mimiron.help words it for the panel.
+     ["voice" phrase action])
+   (for [channel channels] ["channels" (str "chat with " channel) (str "Choose " channel " chat")])
+   [["channels" "whisper <name>" "Choose a known player for whispering"]]
+   (for [[phrases effect] [[switch-phrases "Choose channel with D-pad"]
+                           [stop-phrases "Stop chat"] [pause-phrases "Pause dictation"]
+                           [resume-phrases "Resume dictation"]]
+         phrase phrases] ["modes" phrase effect])
+   (for [phrase (distinct (concat mode-hotwords norwegian-mode-hotwords))]
+     ["modes" phrase
+      (cond
+        (= phrase "switch channel") "Choose channel with D-pad"
+        (= phrase "chat in english") "Dictate English in this channel"
+        (= phrase "chat in norwegian") "Dictate Norwegian in this channel"
+        :else (str "Choose chat channel: " (str/replace phrase "chat with " ""))) ])
+   (for [[phrase line] commands] ["voice" phrase (str "Draft " line "; A confirms")])
+   (for [[mode buttons] pad-bindings [button effect] buttons] [mode button effect])
+   [["voice" "type <words>" "Draft a focused field fill; A confirms"]]
+   (for [field mail/fields]
+     ["mail" (str "mail " field " <value>") "Draft one mail field fill; A confirms; never sends mail"])
+   (for [[phrase target] quantity/targets]
+     [(case target "gold" "trade" "vendor" "merchant" "stack-split")
+      (str phrase " <number>") "Draft one quantity fill; A confirms"])
+   (for [p auction/phrases trigger (:triggers p)]
+     ["auction" (str trigger (when (not= :none (:slot p)) (str " <" (name (:slot p)) ">"))) (:does p)])))
+
 (declare button*)
 
 (defn button
@@ -391,5 +428,5 @@
 (defn overrides
   "The pad buttons to keep from the game in this state."
   [{:keys [switching draft]}]
-  (vec (distinct (concat (when switching ["dpad_up" "dpad_down" "east" "start"])
-                         (when draft ["south" "east"])))))
+  (vec (distinct (concat (when switching (keys (pad-bindings "switching")))
+                         (when draft (keys (pad-bindings "draft")))))))

@@ -3,7 +3,8 @@
             [clojure.string :as str]
             [clojure.test :refer [deftest is]]
             [jsonista.core :as json]
-            [mimiron.main :as main]))
+            [mimiron.main :as main]
+            [mimiron.bindings :as bindings]))
 
 (defn- session [& messages]
   (let [lines (map #(json/write-value-as-string (assoc % :jsonrpc "2.0")) messages)]
@@ -332,10 +333,21 @@
   (is (every? (set (get-in main/verb-registration [:verbs 0 :hints]))
               ["chat with say" "chat with party" "chat with guild" "chat with raid"
                "whisper" "chat with reply" "chat in english" "chat in norwegian"
-               "stop chat" "switch channel"])))
+               "stop chat" "switch channel" "chat with battleground" "chat with yell"])
+      "the hints keep battleground and yell")
+  (is (<= (count (get-in main/verb-registration [:verbs 0 :hints])) 16))
+  (is (not-any? #{"help" "hjelp"} (get-in main/verb-registration [:verbs 0 :hints]))))
 
 (deftest command-hints-never-prime-bare-type
   (is (not-any? #{"type"} (get-in main/verb-registration [:verbs 0 :hints])))
   (doseq [channel [nil "say" "guild" "party"]]
     (is (not-any? #{"type"}
                   (main/hotwords {:game true :state {:channel channel}})))))
+
+(deftest help-verbs-use-the-binding-and-focus-guard
+  (with-redefs [bindings/key-for (fn [_ action]
+                                  (when (= action "MIMIRON_HELP") {:type "key" :key "f8"}))]
+    (doseq [phrase ["help" "hjelp" "mimiron help" "mimiron hjelp"]]
+      (is (= [{:type "key" :key "f8"}]
+             (result (session init wow (verb 1 phrase)) 1)))
+      (is (= [] (result (session init other (verb 1 phrase)) 1))))))

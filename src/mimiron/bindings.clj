@@ -21,7 +21,10 @@
    "TOGGLEQUESTLOG" "L"
    "TOGGLEGUILDTAB" "J"
    "TOGGLESOCIAL" "O"
-   "TOGGLECOLLECTIONS" "SHIFT-P"})
+   "TOGGLECOLLECTIONS" "SHIFT-P"
+   ;; The add-on binds this itself (HelpPanel.lua), so voice help needs no key binding menu.
+   ;; Unused by the client's defaults; no other default here uses CTRL-SHIFT-F12.
+   "MIMIRON_HELP" "CTRL-SHIFT-F12"})
 
 (def ^:private key-names
   {"PRINTSCREEN" "print_screen"

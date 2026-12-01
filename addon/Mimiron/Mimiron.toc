@@ -10,3 +10,6 @@ Auction.lua
 Fill.lua
 Mail.lua
 Quantity.lua
+
+Help.lua
+HelpPanel.lua

@@ -45,7 +45,10 @@
                                               (whisper-names world))
                       "verb" (if (and (= "mimiron" (:verb params))
                                       (or (nil? (:locale params)) (= "en" (:locale params))))
-                               (router/speech state bound (:text params "") identity
+                               (router/speech state bound
+                                              (let [text (:text params "")]
+                                                (if (#{"help" "hjelp"} (router/normalize text))
+                                                  (str "mimiron " text) text)) identity
                                               (whisper-names world) true)
                                [state []])
                       "button" (router/button state :request (:name params)

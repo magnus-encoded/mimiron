@@ -26,7 +26,8 @@ def violations(path):
         line = code.count("\n", 0, call.start()) + 1
         assignment = re.search(r'(\w+)\s*=\s*$', code[:call.start()])
         arguments = re.match(
-            r'\s*,\s*[^,()]*,\s*([A-Za-z_]\w*)\s*\)', code[call.end():]
+            # name, parent, then an optional template such as "InputBoxTemplate".
+            r'\s*,\s*[^,()]*,\s*([A-Za-z_]\w*)\s*(?:,[^,()]*)?\)', code[call.end():]
         )
         parent = arguments.group(1) if arguments else None
         visibility = list(re.finditer(

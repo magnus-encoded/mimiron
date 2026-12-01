@@ -2,6 +2,7 @@
   (:require [clojure.test :refer [deftest is]]
             [clojure.java.shell :as sh]
             [clojure.string :as str]
+            [mimiron.bindings :as bindings]
             [mimiron.help :as help]
             [mimiron.router :as router]
             [mimiron.mail :as mail]
@@ -24,7 +25,8 @@
 
 (deftest help-uses-only-a-players-binding
   (doseq [phrase ["mimiron help" "mimiron hjelp"]]
-    (is (= [] (second (router/speech router/initial {} phrase))))
+    (is (= [{:type "key" :key "f12" :mods ["ctrl" "shift"]}]
+           (second (router/speech router/initial {} phrase))) "the default key works unbound")
     (is (= [{:type "key" :key "f8"}]
            (second (router/speech router/initial {"F8" "MIMIRON_HELP"} phrase))))
     (doseq [key ["ENTER" "ESCAPE"]]
@@ -39,5 +41,14 @@
       (is (zero? (:exit result)) (str (:out result) (:err result))))
     (is true "Lua fixture runs on the CI test machine when Lua is installed"))
   (let [toc (slurp "addon/Mimiron/Mimiron.toc")]
-    (doseq [file ["Help.lua" "HelpPanel.lua" "Bindings.xml"]]
-      (is (str/includes? toc file)))))
+    (doseq [file ["Help.lua" "HelpPanel.lua"]]
+      (is (str/includes? toc file)))
+    (is (not (str/includes? toc "Bindings.xml")) "no key binding menu entry")))
+
+(deftest the-help-key-is-the-generated-one
+  (is (str/includes? (slurp "addon/Mimiron/Help.lua")
+                     (str "MimironHelpKey = \"" (bindings/default-keys "MIMIRON_HELP") "\""))))
+
+(deftest every-line-is-short-enough-for-two-lines
+  (doseq [[_ text] (help/lines)]
+    (is (<= (count text) 150) text)))

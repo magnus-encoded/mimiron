@@ -1,0 +1,60 @@
+name: native
+on: [push, pull_request]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Refuse documentation leaks in history
+        run: |
+          leaks=$(git log --name-only --format= HEAD | grep -E '^(docs/|AGENTS\.md$|GLOSSARY\.md$)' || true)
+          if [[ -n "$leaks" ]]; then
+            printf 'Documentation leak in reachable history:\n%s\nDelete the branch.\n' "$leaks" >&2
+            exit 1
+          fi
+      - name: Check shell scripts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shellcheck
+          shellcheck scripts/*.sh
+      - uses: graalvm/setup-graalvm@v1
+        with:
+          java-version: "21"
+          distribution: graalvm
+      - uses: DeLaGuardo/setup-clojure@13.0
+        with:
+          cli: latest
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.gitlibs
+            ~/.deps.clj
+          key: deps-${{ hashFiles('deps.edn') }}
+          restore-keys: deps-
+      - name: Check add-on Lua and EditBox safety
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lua5.1
+          for file in addon/Mimiron/*.lua; do
+            luac5.1 -p "$file"
+          done
+          python3 scripts/check-addon-editboxes.py
+          # This is the same availability check as auction-addon-test/lua51:
+          # success makes its fixture skip condition false.
+          lua5.1 -v
+          lua5.1 test/fixtures/ah-fill.lua addon/Mimiron/Auction.lua
+      - run: clojure -M:test
+      - run: ./build-native
+      - name: Smoke test initialize
+        run: |
+          echo '{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocol_version":0,"encoding":"json","core_version":"0.0.0"}}' \
+            | ./mimiron | grep -q '"protocol_version":0'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mimiron
+          path: |
+            mimiron
+            mimiron.json

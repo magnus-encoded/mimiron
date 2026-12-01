@@ -3,11 +3,13 @@
   (:require [clojure.string :as str]
             [mimiron.fill :as fill]))
 
+(def fields ["recipient" "subject" "body" "gold"])
+
 (defn draft
   "Nil for other speech, otherwise a field command or an empty map on refusal.
   Text stays verbatim; gold is a bounded whole number of gold coins."
   [text]
-  (when-let [[_ field value] (re-matches #"(?is)^\s*mail\s+(recipient|subject|body|gold)(?:\s+(.*))?$" text)]
+  (when-let [[_ field value] (re-matches (re-pattern (str "(?is)^\\s*mail\\s+(" (str/join "|" fields) ")(?:\\s+(.*))?$")) text)]
     (let [field (str/lower-case field)
           value (some-> value str/trim)
           value (if (= field "gold")

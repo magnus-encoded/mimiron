@@ -45,7 +45,10 @@
                                               (whisper-names world))
                       "verb" (if (and (= "mimiron" (:verb params))
                                       (or (nil? (:locale params)) (= "en" (:locale params))))
-                               (router/speech state bound (:text params "") identity
+                               (router/speech state bound
+                                              (let [text (:text params "")]
+                                                (if (#{"help" "hjelp"} (router/normalize text))
+                                                  (str "mimiron " text) text)) identity
                                               (whisper-names world) true)
                                [state []])
                       "button" (router/button state :request (:name params)
@@ -228,7 +231,7 @@
             :hints ["chat with say" "chat with party" "chat with guild" "chat with raid"
                     "whisper" "chat with reply" "chat in english" "chat in norwegian"
                     "stop chat" "switch channel" "pause chat" "resume chat"
-                    "chat with battleground" "chat with yell" "chat with officer"
+                    "help" "hjelp" "chat with officer"
                     "chat with instance"]}]})
 
 (defn- sync!

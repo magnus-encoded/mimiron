@@ -1,0 +1,5 @@
+<Bindings>
+    <Binding name="MIMIRON_HELP" header="MIMIRON">
+        MimironHelp.toggle()
+    </Binding>
+</Bindings>

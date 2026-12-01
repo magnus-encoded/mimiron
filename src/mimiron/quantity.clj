@@ -3,11 +3,15 @@
   (:require [clojure.string :as str]
             [mimiron.fill :as fill]))
 
+(def targets {"trade gold" "gold" "stack split" "stack" "vendor quantity" "vendor"})
+
 (defn draft [text]
   (when-let [[_ field words]
-             (re-matches #"(?is)^\s*(trade\s+gold|stack\s+split|vendor\s+quantity)(?:\s+(.*))?$" text)]
+             (re-matches (re-pattern (str "(?is)^\\s*("
+                           (str/join "|" (map #(str/replace % " " "\\s+") (sort (keys targets))))
+                           ")(?:\\s+(.*))?$")) text)]
     (let [field (str/replace (str/lower-case field) #"\s+" " ")
-          target ({"trade gold" "gold" "stack split" "stack" "vendor quantity" "vendor"} field)
+          target (targets field)
           value (some-> words str/trim fill/prepare)
           n (when (and value (re-matches #"\d{1,10}" value)) (parse-long value))]
       (if (and n (not (re-find #"[\r\n]" text))

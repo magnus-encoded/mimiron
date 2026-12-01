@@ -5,6 +5,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Refuse documentation leaks in history
+        run: |
+          leaks=$(git log --name-only --format= HEAD | grep -E '^(docs/|AGENTS\.md$|GLOSSARY\.md$)' || true)
+          if [[ -n "$leaks" ]]; then
+            printf 'Documentation leak in reachable history:\n%s\nDelete the branch.\n' "$leaks" >&2
+            exit 1
+          fi
       - uses: graalvm/setup-graalvm@v1
         with:
           java-version: "21"

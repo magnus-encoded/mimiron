@@ -46,6 +46,8 @@ MESSAGE
             exit 2
         fi
         if ssh -o BatchMode=yes -o ConnectTimeout=5 cachyos true; then
+            # The lane number is validated as digits above; expand it locally on purpose.
+            # shellcheck disable=SC2029
             git archive "$commit" | ssh cachyos "set -eu; mkdir -p ~/mimiron-lane-$number; cd ~/mimiron-lane-$number; tar -xf -; clojure -M:test"
         else
             echo 'cachyos unreachable; CI only'

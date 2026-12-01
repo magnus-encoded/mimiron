@@ -1,8 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+dry_run=false
+if [[ ${1:-} == --dry-run ]]; then
+    dry_run=true
+    shift
+fi
 if [[ $# != 1 ]]; then
-    echo "usage: $0 <ci-artifact-dir>" >&2
+    echo "usage: $0 [--dry-run] <ci-artifact-dir>" >&2
     exit 2
 fi
 artifact=$(cd -- "$1" && pwd)
@@ -34,6 +39,31 @@ is_plugin() {
     parent=$(awk '/^PPid:/ {print $2}' "/proc/$pid/status") || return 1
     [[ -r /proc/$parent/comm && $(cat "/proc/$parent/comm") == tehuti ]]
 }
+
+if "$dry_run"; then
+    # A placeholder keeps the preview read-only: mktemp runs only on real deploys.
+    backup_dir="$backups/deploy-$sha-<unique>"
+    printf 'Would create backup directory: %q (unique per deployment)\n' "$backup_dir"
+    printf 'Would backup binary: cp -p -- %q %q\n' "$plugins/mimiron" "$backup_dir/mimiron"
+    printf 'Would create add-on backup directory: %q\n' "$backup_dir/addon"
+    printf 'Would backup add-on: cp -p --'
+    printf ' %q' "$addon"/* "$backup_dir/addon/"
+    printf '\nWould install binary: install -m 755 -- %q %q\n' "$artifact/mimiron" "$plugins/mimiron"
+    printf 'Would copy add-on: cp --'
+    printf ' %q' addon/Mimiron/*.lua addon/Mimiron/*.toc "$addon/"
+    printf '\n'
+    for proc in /proc/[0-9]*; do
+        pid=${proc##*/}
+        if is_plugin "$pid"; then
+            if is_plugin "$pid"; then
+                printf 'Would kill pid: %s (verified mimiron child of tehuti)\n' "$pid"
+            fi
+        fi
+    done
+    printf 'Would wait 5 seconds and verify the replacement process.\n'
+    printf 'Would append deployment outcome to: %q\n' "$backups/deployed.log"
+    exit 0
+fi
 
 mkdir -p -- "$backups"
 backup_dir=$(mktemp -d -- "$backups/deploy-$sha-$(date -u +%Y%m%dT%H%M%S%N)-XXXXXX")

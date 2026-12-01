@@ -333,7 +333,10 @@
   (is (every? (set (get-in main/verb-registration [:verbs 0 :hints]))
               ["chat with say" "chat with party" "chat with guild" "chat with raid"
                "whisper" "chat with reply" "chat in english" "chat in norwegian"
-               "stop chat" "switch channel" "help" "hjelp"])))
+               "stop chat" "switch channel" "chat with battleground" "chat with yell"])
+      "the hints keep battleground and yell")
+  (is (<= (count (get-in main/verb-registration [:verbs 0 :hints])) 16))
+  (is (not-any? #{"help" "hjelp"} (get-in main/verb-registration [:verbs 0 :hints]))))
 
 (deftest command-hints-never-prime-bare-type
   (is (not-any? #{"type"} (get-in main/verb-registration [:verbs 0 :hints])))

@@ -231,7 +231,7 @@
             :hints ["chat with say" "chat with party" "chat with guild" "chat with raid"
                     "whisper" "chat with reply" "chat in english" "chat in norwegian"
                     "stop chat" "switch channel" "pause chat" "resume chat"
-                    "help" "hjelp" "chat with officer"
+                    "chat with battleground" "chat with yell" "chat with officer"
                     "chat with instance"]}]})
 
 (defn- sync!

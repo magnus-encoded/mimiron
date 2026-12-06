@@ -218,7 +218,9 @@
   ([state bound text shape] (speech state bound text shape []))
   ([state bound text shape names] (speech state bound text shape names false))
   ([state bound text shape names command-only?]
-  (let [;; Help shows until the next utterance, whatever it is.
+  (if-not (string? text)
+    [state []]
+    (let [;; Help shows until the next utterance, whatever it is.
         {:keys [channel paused] :as state} (-> state (assoc :help false) (dissoc :notice))
         ;; Match punctuation around the prefix without rewriting field contents.
         ;; A channel command after "type" wins over filling a field. Restrict
@@ -324,7 +326,7 @@
            [{:type "text" :text (str " " (line))}]
            [enter {:type "text" :text (str (command state) " " (line))}])]
         [(assoc state :notice "didn't catch that, say it again") []])
-      :else [state []]))))
+      :else [state []])))))
 
 (defn- step [channel delta]
   (let [i (.indexOf ^java.util.List channels channel)]
@@ -371,7 +373,9 @@
 (defn button
   "Handles one button press or release; clears any no-key notice. See `button*`."
   [state via name pressed?]
-  (button* (dissoc state :notice) via name pressed?))
+  (if (and (#{:pad :request} via) (string? name) (boolean? pressed?))
+    (button* (dissoc state :notice) via name pressed?)
+    [state []]))
 
 (defn- button*
   "Handles one button press or release. `via` is :pad for a virtual-pad override,

@@ -48,7 +48,8 @@
   "Canonicalise a whole number/money phrase; preserve other text verbatim.
   A parsed amount beyond the supported bound is refused."
   [text]
-  (let [ws (str/split (str/lower-case (str/trim text)) #"[\s-]+")
+  (when (string? text)
+    (let [ws (str/split (str/lower-case (str/trim text)) #"[\s-]+")
         coin? #{"gold" "silver" "copper"}
         plain? (not (re-find #"[^a-z0-9\s-]|^\s*-" (str/lower-case text)))
         amounts (when (and plain? (some coin? ws))
@@ -68,4 +69,4 @@
                     (str (quot total 10000) " gold " (mod (quot total 100) 100)
                          " silver " (mod total 100) " copper"))))
       n (when (<= 0 n cap) (str n))
-      :else text)))
+      :else text))))

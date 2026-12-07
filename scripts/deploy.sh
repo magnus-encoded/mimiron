@@ -32,12 +32,21 @@ if ! git diff --quiet main -- addon ||
     echo 'working tree add-on differs from main: stop' >&2
     exit 1
 fi
+# A fixture root is accepted only for previews; real deploys always inspect /proc.
+proc_root=/proc
+if "$dry_run"; then
+    proc_root=${MIMIRON_DRY_RUN_PROC_ROOT:-/proc}
+fi
+proc_pid() {
+    printf '%s\n' "${1##*/}"
+}
+
 # Check both comm fields and the actual parent relationship, never a command line.
 is_plugin() {
     local pid=$1 parent
-    [[ -r /proc/$pid/comm && $(cat "/proc/$pid/comm") == mimiron ]] || return 1
-    parent=$(awk '/^PPid:/ {print $2}' "/proc/$pid/status") || return 1
-    [[ -r /proc/$parent/comm && $(cat "/proc/$parent/comm") == tehuti ]]
+    [[ -r $proc_root/$pid/comm && $(cat "$proc_root/$pid/comm") == mimiron ]] || return 1
+    parent=$(awk '/^PPid:/ {print $2}' "$proc_root/$pid/status") || return 1
+    [[ -r $proc_root/$parent/comm && $(cat "$proc_root/$parent/comm") == tehuti ]]
 }
 
 if "$dry_run"; then
@@ -52,8 +61,8 @@ if "$dry_run"; then
     printf 'Would copy add-on: cp --'
     printf ' %q' addon/Mimiron/*.lua addon/Mimiron/*.toc "$addon/"
     printf '\n'
-    for proc in /proc/[0-9]*; do
-        pid=${proc##*/}
+    for proc in "$proc_root"/[0-9]*; do
+        pid=$(proc_pid "$proc")
         if is_plugin "$pid"; then
             if is_plugin "$pid"; then
                 printf 'Would kill pid: %s (verified mimiron child of tehuti)\n' "$pid"
@@ -89,19 +98,19 @@ cp -- addon/Mimiron/*.lua addon/Mimiron/*.toc "$addon/"
 # A verified replacement must have started after both installs.
 ticks=$(getconf CLK_TCK)
 installed_at=$(awk -v ticks="$ticks" '{printf "%.0f", int($1 * ticks)}' /proc/uptime)
-for proc in /proc/[0-9]*; do
-    pid=${proc##*/}
+for proc in "$proc_root"/[0-9]*; do
+    pid=$(proc_pid "$proc")
     if is_plugin "$pid"; then
         # Recheck immediately before signalling; never signal the parent.
         if is_plugin "$pid"; then
-            kill -- "$pid" || [[ ! -d /proc/$pid ]]
+            kill -- "$pid" || [[ ! -d $proc_root/$pid ]]
         fi
     fi
 done
 sleep 5
 verified=false
-for proc in /proc/[0-9]*; do
-    pid=${proc##*/}
+for proc in "$proc_root"/[0-9]*; do
+    pid=$(proc_pid "$proc")
     if is_plugin "$pid"; then
         started=$(awk '{print $22}' "$proc/stat") || continue
         if (( started > installed_at )) &&

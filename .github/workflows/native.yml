@@ -19,6 +19,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y shellcheck
           shellcheck scripts/*.sh
+      - name: Deploy dry-run process fixture
+        run: bash scripts/test-deploy-dry-run.sh
       - uses: graalvm/setup-graalvm@v1
         with:
           java-version: "21"

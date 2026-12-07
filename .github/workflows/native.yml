@@ -1,6 +1,17 @@
 name: native
 on: [push, pull_request]
 jobs:
+  shell-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check shell scripts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shellcheck
+          shellcheck scripts/*.sh
+      - name: Deploy dry-run process fixture
+        run: bash scripts/test-deploy-dry-run.sh
   build:
     runs-on: ubuntu-latest
     steps:
@@ -14,13 +25,6 @@ jobs:
             printf 'Documentation leak in reachable history:\n%s\nDelete the branch.\n' "$leaks" >&2
             exit 1
           fi
-      - name: Check shell scripts
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y shellcheck
-          shellcheck scripts/*.sh
-      - name: Deploy dry-run process fixture
-        run: bash scripts/test-deploy-dry-run.sh
       - uses: graalvm/setup-graalvm@v1
         with:
           java-version: "21"

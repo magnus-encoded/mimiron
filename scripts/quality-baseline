@@ -1,0 +1,348 @@
+#!/usr/bin/env python3
+"""Compute reproducible WoW quality baseline metrics from tehuti modality logs
+and (when present) Mimiron opt-in voice outcome counts.
+
+Stdlib only. Every total is derived from the same parsed rows so sums always agree.
+"""
+
+import argparse
+import glob
+import json
+import os
+import sys
+from pathlib import Path
+
+STANDARD_MODALITIES = ("pad", "keyboard", "pointer", "osk", "voice")
+FALLBACK_MODALITIES = frozenset(("keyboard", "pointer", "osk"))
+FALLBACK_KINDS = ("keyboard", "pointer", "osk", "mixed")
+VOICE_OUTCOMES = ("matched", "unmatched", "refused")
+VOICE_CATEGORIES = ("channel", "fill", "action", "panel", "other")
+
+
+def xdg_state_home() -> Path:
+    env = os.environ.get("XDG_STATE_HOME", "").strip()
+    if env:
+        return Path(env)
+    return Path.home() / ".local" / "state"
+
+
+def default_modality_glob() -> str:
+    return str(xdg_state_home() / "tehuti" / "modality.jsonl*")
+
+
+def default_voice_outcomes_path() -> Path:
+    return xdg_state_home() / "mimiron" / "voice-outcomes.jsonl"
+
+
+def load_modality_rows(pattern: str):
+    paths = sorted(glob.glob(os.path.expanduser(pattern)))
+    rows = []
+    malformed = 0
+    for path in paths:
+        if not os.path.isfile(path):
+            continue
+        with open(path, "r", encoding="utf-8") as fh:
+            for raw in fh:
+                line = raw.strip()
+                if not line:
+                    continue
+                try:
+                    obj = json.loads(line)
+                except json.JSONDecodeError:
+                    malformed += 1
+                    continue
+                if not isinstance(obj, dict):
+                    malformed += 1
+                    continue
+                ts = obj.get("time_unix_ms")
+                if not isinstance(ts, (int, float)) or isinstance(ts, bool):
+                    malformed += 1
+                    continue
+                if "modality" in obj and not isinstance(obj["modality"], str):
+                    malformed += 1
+                    continue
+                if "key_class" in obj and not isinstance(obj["key_class"], str):
+                    malformed += 1
+                    continue
+                rows.append(obj)
+    rows.sort(key=lambda r: r["time_unix_ms"])
+    return paths, rows, malformed
+
+
+def build_sessions(rows, app_id: str, session_gap_ms: int):
+    sessions = []
+    current = []
+    boundary_seen = False
+
+    for row in rows:
+        name = row.get("name")
+        if name in ("session_start", "session_end"):
+            boundary_seen = True
+            continue
+        if name != "input" or row.get("app_id") != app_id:
+            continue
+        if current and (
+            boundary_seen or (row["time_unix_ms"] - current[-1]["time_unix_ms"]) > session_gap_ms
+        ):
+            sessions.append(current)
+            current = [row]
+        else:
+            current.append(row)
+        boundary_seen = False
+
+    if current:
+        sessions.append(current)
+    return sessions
+
+
+def build_fallback_episodes(sessions, episode_gap_ms: int):
+    episodes = []
+    for session in sessions:
+        current = []
+        for row in session:
+            modality = row.get("modality")
+            if isinstance(modality, str) and modality in FALLBACK_MODALITIES:
+                if current and (row["time_unix_ms"] - current[-1]["time_unix_ms"]) > episode_gap_ms:
+                    episodes.append(current)
+                    current = [row]
+                else:
+                    current.append(row)
+            else:
+                if current:
+                    episodes.append(current)
+                    current = []
+        if current:
+            episodes.append(current)
+    return episodes
+
+
+def load_voice_outcomes(path: Path, total_hours: float):
+    by_outcome = {k: 0 for k in VOICE_OUTCOMES}
+    by_category = {k: 0 for k in VOICE_CATEGORIES}
+    by_outcome_and_category = {
+        o: {c: 0 for c in VOICE_CATEGORIES} for o in VOICE_OUTCOMES
+    }
+    if not path.is_file():
+        return {
+            "present": False,
+            "path": str(path),
+            "total": 0,
+            "malformed_lines": 0,
+            "by_outcome": by_outcome,
+            "by_category": by_category,
+            "by_outcome_and_category": by_outcome_and_category,
+            "per_hour": None,
+        }
+
+    malformed = 0
+    with open(path, "r", encoding="utf-8") as fh:
+        for raw in fh:
+            line = raw.strip()
+            if not line:
+                continue
+            try:
+                obj = json.loads(line)
+            except json.JSONDecodeError:
+                malformed += 1
+                continue
+            if not isinstance(obj, dict):
+                malformed += 1
+                continue
+            outcome = obj.get("outcome")
+            category = obj.get("category")
+            if (
+                not isinstance(outcome, str)
+                or not isinstance(category, str)
+                or outcome not in by_outcome
+                or category not in by_category
+            ):
+                malformed += 1
+                continue
+            by_outcome[outcome] += 1
+            by_category[category] += 1
+            by_outcome_and_category[outcome][category] += 1
+
+    total = sum(by_outcome.values())
+    return {
+        "present": True,
+        "path": str(path),
+        "total": total,
+        "malformed_lines": malformed,
+        "by_outcome": by_outcome,
+        "by_category": by_category,
+        "by_outcome_and_category": by_outcome_and_category,
+        "per_hour": (total / total_hours) if total_hours > 0 else None,
+    }
+
+
+def compute_baseline(
+    modality_glob: str,
+    voice_outcomes_path: Path,
+    app_id: str = "steam_proton",
+    session_gap_seconds: int = 1800,
+    episode_gap_seconds: int = 30,
+):
+    files, rows, malformed_lines = load_modality_rows(modality_glob)
+    session_gap_ms = session_gap_seconds * 1000
+    episode_gap_ms = episode_gap_seconds * 1000
+
+    sessions = build_sessions(rows, app_id=app_id, session_gap_ms=session_gap_ms)
+    wow_inputs = [row for session in sessions for row in session]
+
+    session_durations_ms = [
+        session[-1]["time_unix_ms"] - session[0]["time_unix_ms"] for session in sessions
+    ]
+    total_duration_ms = sum(session_durations_ms)
+    total_hours = total_duration_ms / 3_600_000.0
+    total_inputs = len(wow_inputs)
+
+    by_modality = {m: 0 for m in STANDARD_MODALITIES}
+    for row in wow_inputs:
+        raw_modality = row.get("modality")
+        modality = raw_modality if isinstance(raw_modality, str) and raw_modality else "unknown"
+        by_modality[modality] = by_modality.get(modality, 0) + 1
+    input_share = {
+        m: (count / total_inputs if total_inputs else 0.0)
+        for m, count in by_modality.items()
+    }
+
+    kb_rows = [row for row in wow_inputs if row.get("modality") == "keyboard"]
+    kb_by_class = {}
+    for row in kb_rows:
+        raw_cls = row.get("key_class")
+        cls = raw_cls if isinstance(raw_cls, str) and raw_cls else "unknown"
+        kb_by_class[cls] = kb_by_class.get(cls, 0) + 1
+    kb_by_class = dict(sorted(kb_by_class.items()))
+    kb_total = sum(kb_by_class.values())
+    kb_share = {
+        cls: (count / kb_total if kb_total else 0.0)
+        for cls, count in kb_by_class.items()
+    }
+
+    episodes = build_fallback_episodes(sessions, episode_gap_ms=episode_gap_ms)
+    ep_by_kind = {k: 0 for k in FALLBACK_KINDS}
+    ep_events_by_kind = {k: 0 for k in FALLBACK_KINDS}
+    for ep in episodes:
+        mods = {row.get("modality") for row in ep}
+        kind = next(iter(mods)) if len(mods) == 1 else "mixed"
+        ep_by_kind[kind] = ep_by_kind.get(kind, 0) + 1
+        ep_events_by_kind[kind] = ep_events_by_kind.get(kind, 0) + len(ep)
+
+    total_episodes = sum(ep_by_kind.values())
+    total_fallback_events = sum(ep_events_by_kind.values())
+    mean_events_per_episode = (
+        total_fallback_events / total_episodes if total_episodes else 0.0
+    )
+    mean_events_by_kind = {
+        k: (ep_events_by_kind[k] / ep_by_kind[k] if ep_by_kind[k] else 0.0)
+        for k in ep_by_kind
+    }
+
+    if total_hours > 0:
+        per_hour = {
+            "inputs": total_inputs / total_hours,
+            "by_modality": {m: c / total_hours for m, c in by_modality.items()},
+            "keyboard_events": kb_total / total_hours,
+            "fallback_episodes": total_episodes / total_hours,
+            "fallback_episodes_by_kind": {
+                k: c / total_hours for k, c in ep_by_kind.items()
+            },
+            "fallback_events": total_fallback_events / total_hours,
+        }
+    else:
+        per_hour = {
+            "inputs": None,
+            "by_modality": {m: None for m in by_modality},
+            "keyboard_events": None,
+            "fallback_episodes": None,
+            "fallback_episodes_by_kind": {k: None for k in ep_by_kind},
+            "fallback_events": None,
+        }
+
+    voice_outcomes = load_voice_outcomes(voice_outcomes_path, total_hours)
+
+    return {
+        "source": {
+            "modality_glob": modality_glob,
+            "files_read": files,
+            "rows_parsed": len(rows),
+            "malformed_lines": malformed_lines,
+            "app_id": app_id,
+        },
+        "wow_sessions": {
+            "count": len(sessions),
+            "session_gap_seconds": session_gap_seconds,
+            "total_duration_ms": total_duration_ms,
+            "total_hours": total_hours,
+            "total_events": total_inputs,
+        },
+        "input_mix": {
+            "total": total_inputs,
+            "by_modality": by_modality,
+            "share": input_share,
+        },
+        "keyboard_key_class": {
+            "total": kb_total,
+            "by_class": kb_by_class,
+            "share": kb_share,
+        },
+        "fallback_episodes": {
+            "episode_gap_seconds": episode_gap_seconds,
+            "total_episodes": total_episodes,
+            "total_events": total_fallback_events,
+            "mean_events_per_episode": mean_events_per_episode,
+            "by_kind": ep_by_kind,
+            "events_by_kind": ep_events_by_kind,
+            "mean_events_by_kind": mean_events_by_kind,
+        },
+        "per_hour": per_hour,
+        "voice_outcomes": voice_outcomes,
+    }
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Compute reproducible WoW quality baseline metrics as JSON."
+    )
+    parser.add_argument(
+        "--modality-glob",
+        default=default_modality_glob(),
+        help="Glob for tehuti modality jsonl files (default: $XDG_STATE_HOME/tehuti/modality.jsonl*)",
+    )
+    parser.add_argument(
+        "--voice-outcomes",
+        default=str(default_voice_outcomes_path()),
+        help="Path to Mimiron opt-in voice outcomes jsonl file",
+    )
+    parser.add_argument(
+        "--app-id",
+        default="steam_proton",
+        help="App ID representing WoW (default: steam_proton)",
+    )
+    parser.add_argument(
+        "--session-gap-seconds",
+        type=int,
+        default=1800,
+        help="Inactivity gap in seconds that splits WoW sessions (default: 1800)",
+    )
+    parser.add_argument(
+        "--episode-gap-seconds",
+        type=int,
+        default=30,
+        help="Gap in seconds that splits consecutive fallback episodes (default: 30)",
+    )
+    args = parser.parse_args(argv)
+    report = compute_baseline(
+        modality_glob=args.modality_glob,
+        voice_outcomes_path=Path(os.path.expanduser(args.voice_outcomes)),
+        app_id=args.app_id,
+        session_gap_seconds=args.session_gap_seconds,
+        episode_gap_seconds=args.episode_gap_seconds,
+    )
+    json.dump(report, sys.stdout, indent=2)
+    sys.stdout.write("\n")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

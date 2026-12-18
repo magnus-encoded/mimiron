@@ -1,0 +1,120 @@
+name: native
+on: [push, pull_request]
+jobs:
+  shell-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check shell scripts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shellcheck
+          shellcheck scripts/*.sh
+      - name: Deploy dry-run process fixture
+        run: bash scripts/test-deploy-dry-run.sh
+      - name: Quality baseline fixture test
+        run: python3 scripts/test-quality-baseline.py
+      - name: Live version fixture test
+        run: python3 scripts/test-live-version.py
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Refuse documentation leaks in history
+        run: |
+          leaks=$(git log --name-only --format= HEAD | grep -E '^(docs/|AGENTS\.md$|GLOSSARY\.md$)' || true)
+          if [[ -n "$leaks" ]]; then
+            printf 'Documentation leak in reachable history:\n%s\nDelete the branch.\n' "$leaks" >&2
+            exit 1
+          fi
+      - name: Test internal tooling names guard
+        run: bash scripts/test-check-internal-names.sh
+      - name: Refuse internal tooling names in commits and PR text
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.event.after }}
+        run: |
+          failed=0
+          check_text() {
+            local label=$1
+            local text=$2
+            local matches
+            if ! matches=$(printf '%s\n' "$text" | scripts/check-internal-names.sh); then
+              printf 'Internal tooling name in %s:\n%s\n' "$label" "$matches" >&2
+              failed=1
+            fi
+          }
+          check_commits() {
+            local commit_list=$1
+            local sha msg
+            while IFS= read -r sha; do
+              [[ -n "$sha" ]] || continue
+              msg=$(git log -1 --format=%B "$sha")
+              check_text "commit $sha" "$msg"
+            done <<< "$commit_list"
+          }
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            check_text "PR title" "$PR_TITLE"
+            check_text "PR body" "$PR_BODY"
+            commits=$(git rev-list "${PR_BASE}..${PR_HEAD}")
+            check_commits "$commits"
+          elif [[ "$EVENT_NAME" == "push" ]]; then
+            if [[ -n "$PUSH_BEFORE" && "$PUSH_BEFORE" != "0000000000000000000000000000000000000000" ]] \
+              && git cat-file -e "${PUSH_BEFORE}^{commit}" 2>/dev/null; then
+              commits=$(git rev-list "${PUSH_BEFORE}..${PUSH_AFTER}")
+            else
+              commits=$(jq -r '.commits[]?.id // empty' "$GITHUB_EVENT_PATH")
+              if [[ -z "$commits" && -n "$PUSH_AFTER" ]] \
+                && [[ "$(git rev-list --parents -n1 "$PUSH_AFTER")" == "$PUSH_AFTER" ]]; then
+                commits="$PUSH_AFTER"
+              fi
+            fi
+            check_commits "$commits"
+          fi
+          exit "$failed"
+      - uses: graalvm/setup-graalvm@v1
+        with:
+          java-version: "21"
+          distribution: graalvm
+      - uses: DeLaGuardo/setup-clojure@13.0
+        with:
+          cli: latest
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.gitlibs
+            ~/.deps.clj
+          key: deps-${{ hashFiles('deps.edn') }}
+          restore-keys: deps-
+      - name: Check add-on Lua and EditBox safety
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lua5.1
+          for file in addon/Mimiron/*.lua; do
+            luac5.1 -p "$file"
+          done
+          python3 scripts/check-addon-editboxes.py
+          # This is the same availability check as auction-addon-test/lua51:
+          # success makes its fixture skip condition false.
+          lua5.1 -v
+          lua5.1 test/fixtures/ah-fill.lua addon/Mimiron/Auction.lua
+      - run: clojure -M:test
+      - run: ./build-native
+      - name: Smoke test initialize
+        run: |
+          echo '{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocol_version":0,"encoding":"json","core_version":"0.0.0"}}' \
+            | ./mimiron | grep -q '"protocol_version":0'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mimiron
+          path: |
+            mimiron
+            mimiron.json

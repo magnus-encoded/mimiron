@@ -1,0 +1,10 @@
+{"time_unix_ms":1001500,"outcome":"matched","category":"channel"}
+{"time_unix_ms":1002500,"outcome":"matched","category":"panel"}
+{"time_unix_ms":1006000,"outcome":"refused","category":"fill"}
+{"time_unix_ms":2102000,"outcome":"unmatched","category":"other"}
+{"time_unix_ms":2103000,"outcome":"matched","category":"action"}
+{"time_unix_ms":1001600,"outcome":["matched"],"category":"channel"}
+{"time_unix_ms":1001700,"outcome":{"v":"matched"},"category":"channel"}
+{"time_unix_ms":1002600,"outcome":"matched","category":["panel"]}
+{"time_unix_ms":1002700,"outcome":"matched","category":{"v":"panel"}}
+{"time_unix_ms":1002800,"outcome":123,"category":"other"}

@@ -1,0 +1,461 @@
+#!/usr/bin/env python3
+"""Read-only version check for the installed and running Mimiron plugin binary.
+
+Prints:
+  1. sha256 of ~/.config/tehuti/plugins/mimiron
+  2. /proc/<pid>/exe (and sha256 when readable) for each running mimiron process,
+     flagging "(deleted)" as a stale process
+  3. whether installed/running binaries match the newest .scratch/release/mimiron.sha256
+     or .scratch/ci-*/mimiron/mimiron across all git worktrees when present
+
+Read-only: never signals or modifies processes or files.
+Exits 1 when any running mimiron process is stale,
+2 when no tehuti child runs the installed mimiron (for "start": "on_focus" in
+the installed mimiron.json, only when a WoW process is alive),
+and 0 otherwise.
+"""
+
+import argparse
+import hashlib
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+HEX_DIGITS = frozenset("0123456789abcdef")
+DELETED_SUFFIX = " (deleted)"
+WOW_EXECUTABLES = frozenset({"wow.exe", "wowclassic.exe"})
+
+
+def default_installed_path() -> Path:
+    return Path.home() / ".config" / "tehuti" / "plugins" / "mimiron"
+
+
+def default_repo_root() -> Path:
+    return Path(__file__).resolve().parent.parent
+
+
+def worktree_roots(repo_root: Path):
+    """Return root directories for every worktree of repo_root."""
+    try:
+        res = subprocess.run(
+            ["git", "-C", str(repo_root), "worktree", "list", "--porcelain"],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+    except OSError:
+        res = None
+
+    roots = []
+    seen = set()
+    if res is not None and res.returncode == 0:
+        for line in res.stdout.splitlines():
+            if line.startswith("worktree "):
+                wt_path = Path(line[len("worktree "):])
+                key = str(wt_path)
+                if key not in seen:
+                    seen.add(key)
+                    roots.append(wt_path)
+
+    if not roots:
+        roots.append(repo_root)
+    return roots
+
+
+def sha256_file(path: Path):
+    """Return (hexdigest, None) on success or (None, error_message) on OSError."""
+    digest = hashlib.sha256()
+    try:
+        with open(path, "rb") as fh:
+            while True:
+                chunk = fh.read(65536)
+                if not chunk:
+                    break
+                digest.update(chunk)
+    except OSError as exc:
+        return None, exc.strerror or str(exc)
+    return digest.hexdigest(), None
+
+
+def read_ppid(proc_dir: Path):
+    """Return parent PID from /proc/<pid>/status (or /proc/<pid>/stat), or None."""
+    try:
+        status_text = (proc_dir / "status").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        status_text = None
+
+    if status_text is not None:
+        for line in status_text.splitlines():
+            if line.startswith("PPid:"):
+                parts = line.split()
+                if len(parts) >= 2 and parts[1].isdigit():
+                    return int(parts[1])
+                break
+
+    try:
+        stat_text = (proc_dir / "stat").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    rparen = stat_text.rfind(")")
+    if rparen != -1:
+        fields = stat_text[rparen + 1 :].split()
+        if len(fields) >= 2 and fields[1].isdigit():
+            return int(fields[1])
+    return None
+
+
+def read_comm(proc_root: Path, pid: int):
+    """Return /proc/<pid>/comm stripped, or None if unreadable."""
+    try:
+        return (proc_root / str(pid) / "comm").read_text(encoding="utf-8", errors="replace").strip()
+    except OSError:
+        return None
+
+
+def read_cmdline(proc_root: Path, pid: int):
+    """Return /proc/<pid>/cmdline split into non-empty argument strings, or []."""
+    try:
+        raw = (proc_root / str(pid) / "cmdline").read_bytes()
+    except OSError:
+        return []
+    if not raw:
+        return []
+    return [part.decode("utf-8", errors="replace") for part in raw.split(b"\x00") if part]
+
+
+def read_start_mode(installed_path: Path):
+    """Read the plugin start mode from mimiron.json next to installed_path, or None."""
+    manifest_path = installed_path.parent / "mimiron.json"
+    try:
+        data = json.loads(manifest_path.read_text(encoding="utf-8", errors="replace"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    start = data.get("start")
+    if isinstance(start, str):
+        start = start.strip()
+        if start:
+            return start
+    return None
+
+
+def exe_basename_lower(arg: str) -> str:
+    """Return the lowercased basename of a POSIX or Windows path/argument."""
+    return arg.replace("\\", "/").rsplit("/", 1)[-1].lower()
+
+
+def is_wine_or_proton(comm, argv, exe_target) -> bool:
+    """Return True if process metadata indicates a Wine or Proton process."""
+    if comm:
+        comm_l = comm.lower()
+        if comm_l.startswith("wine") or "proton" in comm_l:
+            return True
+    if exe_target:
+        exe_l = exe_target.lower()
+        exe_base = exe_basename_lower(exe_target)
+        if exe_base.startswith("wine") or "proton" in exe_l:
+            return True
+    for arg in argv[:2]:
+        base = exe_basename_lower(arg)
+        if base.startswith("wine") or base == "proton" or "/proton" in arg.replace("\\", "/").lower():
+            return True
+    return False
+
+
+def is_wow_running(proc_root: Path) -> bool:
+    """Return True if a Wine/Proton process running Wow.exe or WowClassic.exe is alive."""
+    try:
+        entries = list(proc_root.iterdir())
+    except OSError:
+        return False
+
+    for entry in entries:
+        if not entry.name.isdigit():
+            continue
+        pid = int(entry.name)
+        comm = read_comm(proc_root, pid)
+        if comm and comm.lower() in WOW_EXECUTABLES:
+            return True
+
+        argv = read_cmdline(proc_root, pid)
+        if not argv:
+            continue
+
+        if exe_basename_lower(argv[0]) in WOW_EXECUTABLES:
+            return True
+
+        if any(exe_basename_lower(arg) in WOW_EXECUTABLES for arg in argv[1:]):
+            try:
+                exe_target = os.readlink(proc_root / str(pid) / "exe")
+            except OSError:
+                exe_target = None
+            if is_wine_or_proton(comm, argv, exe_target):
+                return True
+
+    return False
+
+
+def find_running_mimiron(proc_root: Path):
+    """Return a list of dicts describing running processes whose comm is 'mimiron'."""
+    results = []
+    try:
+        entries = list(proc_root.iterdir())
+    except OSError:
+        return results
+
+    pids = []
+    for entry in entries:
+        if entry.name.isdigit():
+            pids.append(int(entry.name))
+    pids.sort()
+
+    for pid in pids:
+        proc_dir = proc_root / str(pid)
+        comm = read_comm(proc_root, pid)
+        if comm != "mimiron":
+            continue
+
+        ppid = read_ppid(proc_dir)
+        parent_comm = read_comm(proc_root, ppid) if ppid is not None else None
+        is_tehuti_child = parent_comm == "tehuti"
+
+        exe_path = proc_dir / "exe"
+        try:
+            exe_target = os.readlink(exe_path)
+            exe_err = None
+        except OSError as exc:
+            exe_target = None
+            exe_err = exc.strerror or str(exc)
+
+        is_stale = exe_target is not None and exe_target.endswith(DELETED_SUFFIX)
+        exe_sha, exe_sha_err = sha256_file(exe_path)
+        results.append(
+            {
+                "pid": pid,
+                "ppid": ppid,
+                "parent_comm": parent_comm,
+                "is_tehuti_child": is_tehuti_child,
+                "exe_target": exe_target,
+                "exe_err": exe_err,
+                "is_stale": is_stale,
+                "exe_sha": exe_sha,
+                "exe_sha_err": exe_sha_err,
+            }
+        )
+    return results
+
+
+def find_newest_release(release_dirs, ci_scratch_dirs, explicit):
+    """Return (path, kind) for the newest candidate, or (None, None).
+
+    Candidates are mimiron.sha256 files under release_dirs (kind "sha256") and
+    ci-*/mimiron/mimiron binaries under ci_scratch_dirs (kind "binary").
+    When explicit is given, it overrides directory discovery.
+    """
+    if explicit is not None:
+        return (explicit, "sha256") if explicit.is_file() else (None, None)
+    if isinstance(release_dirs, Path):
+        release_dirs = [release_dirs]
+    if isinstance(ci_scratch_dirs, Path):
+        ci_scratch_dirs = [ci_scratch_dirs]
+
+    candidates = []
+
+    def add_candidate(path: Path, kind: str) -> None:
+        if not path.is_file():
+            return
+        try:
+            mtime_ns = path.stat().st_mtime_ns
+        except OSError:
+            return
+        candidates.append((mtime_ns, str(path), path, kind))
+
+    for release_dir in release_dirs:
+        if not release_dir.is_dir():
+            continue
+        try:
+            paths = list(release_dir.rglob("mimiron.sha256"))
+        except OSError:
+            continue
+        for path in paths:
+            add_candidate(path, "sha256")
+
+    for scratch_dir in ci_scratch_dirs:
+        if not scratch_dir.is_dir():
+            continue
+        try:
+            paths = list(scratch_dir.glob("ci-*/mimiron/mimiron"))
+        except OSError:
+            continue
+        for path in paths:
+            add_candidate(path, "binary")
+
+    if not candidates:
+        return None, None
+    _, _, winner_path, winner_kind = max(candidates, key=lambda item: (item[0], item[1]))
+    return winner_path, winner_kind
+
+
+def read_sha256_file(path: Path):
+    """Parse a sha256sum or bare hex digest file. Return (hex, None) or (None, err)."""
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError as exc:
+        return None, exc.strerror or str(exc)
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        token = line.split()[0].lower()
+        if len(token) == 64 and all(ch in HEX_DIGITS for ch in token):
+            return token, None
+        return None, "invalid sha256 format"
+    return None, "empty sha256 file"
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Check installed, running, and release sha256 for Mimiron (read-only)."
+    )
+    parser.add_argument(
+        "--installed",
+        default=str(default_installed_path()),
+        help="Path to installed mimiron binary (default: ~/.config/tehuti/plugins/mimiron)",
+    )
+    parser.add_argument(
+        "--proc-root",
+        default="/proc",
+        help="Path to proc filesystem (default: /proc)",
+    )
+    parser.add_argument(
+        "--repo",
+        default=str(default_repo_root()),
+        help="Repository root used to enumerate git worktrees (default: repo containing this script)",
+    )
+    parser.add_argument(
+        "--release-dir",
+        default=None,
+        help="Directory to search for newest mimiron.sha256 (overrides searching .scratch/release and .scratch/ci-*/mimiron/mimiron across git worktrees)",
+    )
+    parser.add_argument(
+        "--release-sha256",
+        default=None,
+        help="Explicit path to a mimiron.sha256 file (overrides --release-dir)",
+    )
+    args = parser.parse_args(argv)
+
+    installed_path = Path(os.path.expanduser(args.installed))
+    proc_root = Path(args.proc_root)
+    repo_root = Path(os.path.expanduser(args.repo))
+    if args.release_dir is not None:
+        release_dirs = [Path(os.path.expanduser(args.release_dir))]
+        ci_scratch_dirs = []
+    else:
+        roots = worktree_roots(repo_root)
+        release_dirs = [wt / ".scratch" / "release" for wt in roots]
+        ci_scratch_dirs = [wt / ".scratch" for wt in roots]
+    explicit_release = (
+        Path(os.path.expanduser(args.release_sha256)) if args.release_sha256 else None
+    )
+
+    installed_sha, installed_err = sha256_file(installed_path)
+    start_mode = read_start_mode(installed_path)
+    wow_running = is_wow_running(proc_root) if start_mode == "on_focus" else False
+    print(f"installed: {installed_path}")
+    if installed_sha is not None:
+        print(f"  sha256: {installed_sha}")
+    else:
+        print(f"  sha256: unavailable ({installed_err})")
+
+    running = find_running_mimiron(proc_root)
+    any_stale = any(proc["is_stale"] for proc in running)
+    if not running:
+        print("running: none")
+    else:
+        print("running:")
+        for proc in running:
+            if proc["exe_target"] is not None:
+                stale_flag = " STALE (deleted)" if proc["is_stale"] else ""
+                print(f"  pid {proc['pid']}: exe={proc['exe_target']}{stale_flag}")
+            else:
+                print(f"  pid {proc['pid']}: exe=unavailable ({proc['exe_err']})")
+            if proc["exe_sha"] is not None:
+                print(f"    sha256: {proc['exe_sha']}")
+            else:
+                print(f"    sha256: unavailable ({proc['exe_sha_err']})")
+
+    release_path, release_kind = find_newest_release(
+        release_dirs, ci_scratch_dirs, explicit_release
+    )
+    if release_path is None:
+        print("release: not present")
+    else:
+        if release_kind == "binary":
+            release_sha, release_err = sha256_file(release_path)
+        else:
+            release_sha, release_err = read_sha256_file(release_path)
+        print(f"release: {release_path}")
+        if release_sha is None:
+            print(f"  sha256: unavailable ({release_err})")
+            print("  matches_installed: unknown")
+            print("  matches_running: unknown")
+        else:
+            print(f"  sha256: {release_sha}")
+            if installed_sha is None:
+                matches_installed = "unknown"
+            elif installed_sha == release_sha:
+                matches_installed = "yes"
+            else:
+                matches_installed = "no"
+
+            if not running:
+                if start_mode == "on_focus" and not wow_running:
+                    matches_running = "not_running (on_focus, WoW not running)"
+                else:
+                    matches_running = "not_running"
+            elif any_stale:
+                matches_running = "stale"
+            elif any(proc["exe_sha"] is None for proc in running):
+                matches_running = "unknown"
+            elif all(proc["exe_sha"] == release_sha for proc in running):
+                matches_running = "yes"
+            else:
+                matches_running = "no"
+
+            print(f"  matches_installed: {matches_installed}")
+            print(f"  matches_running: {matches_running}")
+
+    if any_stale:
+        return 1
+
+    installed_real = os.path.realpath(str(installed_path))
+    has_tehuti_installed = any(
+        proc["is_tehuti_child"]
+        and not proc["is_stale"]
+        and proc["exe_target"] is not None
+        and os.path.realpath(proc["exe_target"]) == installed_real
+        for proc in running
+    )
+    if not has_tehuti_installed:
+        if start_mode == "on_focus" and not wow_running:
+            return 0
+        if start_mode == "on_focus":
+            print(
+                f"not running: WoW is running but no tehuti child runs installed mimiron ({installed_path})",
+                file=sys.stderr,
+            )
+        else:
+            print(
+                f"not running: no tehuti child runs installed mimiron ({installed_path})",
+                file=sys.stderr,
+            )
+        return 2
+
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
